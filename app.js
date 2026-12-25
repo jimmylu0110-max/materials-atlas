@@ -70,7 +70,8 @@ if((b-t)*scale>h)y=(edge.top-edge.bottom)/2-me.y*scale;else y=slide(y,t,b,edge.t
 transform(true)}
 function zoom(d,cx=0,cy=0){let old=scale;scale=Math.min(2.5,Math.max(.3,scale+d));x=cx-(cx-x)*scale/old;y=cy-(cy-y)*scale/old;transform()}
 const at=e=>{let r=view.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]}
-view.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(-Math.sign(e.deltaY)*.1,...at(e));else{x-=e.shiftKey?e.deltaY:e.deltaX;y-=e.shiftKey?0:e.deltaY;transform()}},{passive:false})
+// 滾輪以游標為中心縮放，平移用拖曳
+view.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);if(!d)return;d=Math.max(-120,Math.min(120,d));zoom(scale*(Math.exp(-d*(e.ctrlKey?.008:.0014))-1),...at(e))},{passive:false})
 const touch=new Map();let pinch=0
 const spread=()=>{let [a,b]=[...touch.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])}
 view.onpointerdown=e=>{touch.set(e.pointerId,at(e));if(touch.size===2){pinch=spread();block=true;drag=null}else{drag=[e.clientX-x,e.clientY-y,e.clientX,e.clientY];block=false}}
