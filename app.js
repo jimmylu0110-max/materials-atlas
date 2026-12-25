@@ -18,9 +18,9 @@ function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 document.querySelectorAll('[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
 const groups=[
 ['結構與缺陷','cube','#3065df','晶體結構','缺陷與擴散'],
-['熱力與相變','flame','#e77828','熱力學','相圖與相變'],
+['熱力與相變','flame','#e77828','熱力學','相圖與相變','熱性質'],
 ['金屬與力學','gear','#0c9b85','機械性質','金屬與熱處理'],
-['電子與元件','bolt','#8952dc','電子材料','半導體元件'],
+['電磁光與元件','bolt','#8952dc','電子材料','半導體元件','磁性材料','光學性質'],
 ['材料種類','layers','#d8538f','高分子','陶瓷與複合材料'],
 ['分析與防蝕','scope','#148cb9','材料分析','腐蝕與電化學']]
 const cats=groups.flatMap(g=>g.slice(3)),root='材料科學',db=new Map(data.map(t=>[t[0],t])),terms=[...db.keys()],formulas=terms.filter(n=>db.get(n)[4])
@@ -82,7 +82,27 @@ const bridges=[
 ['晶體','能帶','大量原子週期排列時，原本分立的原子能階可形成密集的能帶。'],
 ['差排','降伏強度','金屬開始產生明顯塑性變形與差排滑移有關。差排越難移動，通常需要越高的降伏應力。'],
 ['晶粒','燒結','燒結過程可能同時發生緻密化與晶粒長大，兩者會影響機械性質。'],
-['聲子','比熱容','原子振動能儲存熱能，晶格振動對固體比熱有重要貢獻。']]
+['聲子','比熱容','原子振動能儲存熱能，晶格振動對固體比熱有重要貢獻。'],
+['位能井','熱膨脹係數','位能曲線左右不對稱，升溫後原子平均間距變大，才會產生熱膨脹。'],
+['位能井','楊氏模數','位能井底部曲率越大，把原子拉開越費力，楊氏模數通常越高。'],
+['熱膨脹係數','熱應力','膨脹被限制住時，原本該有的變形就轉成應力。'],
+['熱應力','熱衝擊','急冷急熱使表面與內部溫差變大，熱應力可能超過脆性材料的強度。'],
+['孔隙率','熱傳導係數','孔隙中的空氣導熱很差，孔隙越多，保溫效果通常越好。'],
+['電導率','維德曼夫蘭茲定律','金屬的電與熱主要都由自由電子傳遞，所以兩種傳導能力會一起變化。'],
+['磁矩','鐵磁性','相鄰磁矩自發平行排列，加總後形成很強的磁性。'],
+['磁域','磁滯曲線','磁場增加時磁域壁移動、磁矩轉向，過程不可逆，因此形成迴圈。'],
+['磁域壁','矯頑力','缺陷釘住磁域壁，需要更大的反向磁場才能退磁。'],
+['磁域壁','晶界','晶界會阻礙磁域壁移動，所以軟磁材料常希望晶粒較大。'],
+['磁滯曲線','硬磁材料','硬磁材料的磁滯曲線寬大，殘磁與矯頑力都高。'],
+['磁滯曲線','軟磁材料','軟磁材料的磁滯曲線細窄，每次循環的能量損失小。'],
+['鐵磁性','鐵電性','兩者都有自發排列與遲滯現象，一個是磁矩，一個是電極化。'],
+['能隙','光吸收','光子能量要達到能隙，才能把價帶電子激發到導帶。'],
+['能隙','透明性','能隙大於可見光光子能量時，不會發生能隙吸收，材料才有機會透明。'],
+['孔隙率','透明性','孔隙與母材的折射率差很多，使光不斷散射，材料變得不透明。'],
+['直接能隙','電子躍遷','直接能隙材料的帶邊躍遷不需要聲子協助，發光效率通常較高。'],
+['布拉格定律','結構色','週期結構讓特定波長的光同相加強，概念和 X 光繞射相同。'],
+['光子','發光二極體','電子電洞復合放出光子，光子能量大約等於材料能隙。'],
+['光吸收','太陽能電池','吸收光子後產生電子電洞對，是太陽能電池發電的第一步。']]
 for(let [a,b] of bridges)if(db.has(a)&&db.has(b))db.get(a)[5]+=','+b
 function why(a,b){let pair=bridges.find(([x,y])=>x===a&&y===b||x===b&&y===a);if(pair)return pair[2]
 for(let [x,y] of [[a,b],[b,a]])for(let i of [3,2])if(y.length>1&&db.get(x)[i].includes(y))return db.get(x)[i]
@@ -108,8 +128,9 @@ html+='<button class="node '+kind+'" style="--c:'+c+';left:'+X+'px;top:'+Y+'px;'
 }
 $('map').querySelector('.pager')?.remove()
 if(n===root&&!small){
-W=1040;H=568
-groups.forEach(([name,s,c,l,r],i)=>{let sign=i<3?-1:1,A=sign*211,B=(i%3-1)*196;node(name,A,B,'group',s);[l,r].forEach((v,j)=>node(v,sign*426,B+j*104-52,'leaf','',[A,B]))})
+let sides=[groups.slice(0,3),groups.slice(3)],step=74,gap=22,tall=side=>side.reduce((a,g)=>a+(g.length-3)*step,0)+(side.length-1)*gap
+W=1040;H=Math.max(...sides.map(tall))
+sides.forEach((side,k)=>{let sign=k?1:-1,top=-tall(side)/2;side.forEach(([name,s,c,...leaves])=>{let A=sign*211,B=top+leaves.length*step/2;node(name,A,B,'group',s);leaves.forEach((v,j)=>node(v,sign*426,top+(j+.5)*step,'leaf','',[A,B]));top+=leaves.length*step+gap})})
 }else{
 let list=n===root?groups.map(g=>g[0]):cat?neighbors(n):cats.includes(n)?within(n):g.slice(3)
 let per=small?8:10,pages=Math.ceil(list.length/per);page=Math.min(page,Math.max(pages-1,0))
@@ -127,7 +148,10 @@ const routes=[
 ['怎麼從 XRD 看晶體？','晶格 晶面 米勒指數 晶面間距 布拉格定律 X光繞射 結構因子 謝樂公式','先用峰位推回晶面間距，再看哪些峰能出現。分析峰寬時也要考慮應變和儀器。'],
 ['鋼淬火為什麼變硬？','相 相圖 固溶體 沃斯田鐵 擴散 淬火 麻田散鐵 回火','快速冷卻限制碳擴散，形成過飽和且晶格扭曲的麻田散鐵。回火能調整硬度和韌性。'],
 ['二極體為什麼能整流？','能帶 能隙 費米能階 摻雜 PN接面 空乏區 內建電位 順向偏壓 逆向偏壓 二極體','順偏降低多數載子跨越接面的障礙，逆偏則提高障礙。崩潰前兩者電流差距很大。'],
-['玻璃轉移跟熔化差在哪？','非晶質 高分子 結晶度 玻璃轉移溫度 熔點 差示掃描量熱法','玻璃轉移看非晶區鏈段能否協同運動，熔化看晶區有序排列何時消失。']]
+['玻璃轉移跟熔化差在哪？','非晶質 高分子 結晶度 玻璃轉移溫度 熔點 差示掃描量熱法','玻璃轉移看非晶區鏈段能否協同運動，熔化看晶區有序排列何時消失。'],
+['熱水為什麼會燙裂玻璃杯？','位能井 熱膨脹係數 熱傳導係數 熱應力 熱衝擊','玻璃導熱慢，內外壁膨脹不一致而產生應力。降低膨脹係數，就能提高耐熱衝擊能力。'],
+['磁鐵為什麼能一直有磁性？','磁矩 鐵磁性 磁域 磁域壁 磁滯曲線 殘磁 矯頑力 硬磁材料','磁矩自發排列形成磁域，磁化後磁域壁被缺陷釘住，磁場移除仍留下殘磁。'],
+['材料為什麼透明或有顏色？','光子 能隙 光吸收 光散射 透明性 化學色 結構色','先看光子能否被吸收，再看內部有沒有散射。顏色來自選擇性吸收，或奈米結構造成的干涉。']]
 let route=-1
 const steps=i=>routes[i][1].split(' ').filter(n=>db.has(n))
 function start(i){route=i;go(steps(i)[0])}
@@ -144,7 +168,7 @@ let [,en,d,e,f,,c]=t,rel=neighbors(n),s=route>=0?steps(route):[],k=s.indexOf(n)
 h='<div class="row"><button class="badge" '+action(c)+'>‹ '+c+'</button><button aria-label="收藏" class="'+(saved.includes(n)?'saved':'')+'" onclick="toggle(saved)"><i>'+icon('save')+'</i></button></div><h1>'+n+'</h1><small>'+esc(en)+'</small><p>'+esc(d)+'</p>'
 if(k>=0)h+='<div class="box"><strong>'+routes[route][0]+'</strong><br>第 '+(k+1)+' / '+s.length+' 步　'+(k?chip(s[k-1]):'')+(s[k+1]?'<button class="primary" '+action(s[k+1])+'>下一步　'+s[k+1]+' →</button>':'<p>'+routes[route][2]+'</p><button onclick="go(\'\')">回到路線</button>')+'</div>'
 if(f)h+='<h3>公式與條件</h3><div class="box">'+esc(f)+'</div>'
-h+='<h3>怎麼理解？</h3><p>'+esc(e)+'</p>'+calculator(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+esc(why(n,z))+'</p>').join('')+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個主題</button>'
+h+='<h3>怎麼理解？</h3><p>'+esc(e)+'</p>'+hysteresis(n)+calculator(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+esc(why(n,z))+'</p>').join('')+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個主題</button>'
 }
 panel.innerHTML=h+detailsFooter();panel.scrollTop=0;if($('answer'))compute()
 }
@@ -152,14 +176,14 @@ function go(n,push=true){
 if(!atlasNodeNames.includes(n))n=root
 if(n===root)route=-1
 current=n;page=0;modal.close();res.hidden=true;q.value='';q.blur()
-if(push&&decodeURIComponent(location.hash.slice(1))!==n)history.pushState({},'', '#'+encodeURIComponent(n))
+try{if(push&&decodeURIComponent(location.hash.slice(1))!==n)history.pushState({},'', '#'+encodeURIComponent(n))}catch{}
 draw();detail()
 if(window.innerWidth<=960){if(db.has(n))panel.scrollIntoView({block:'start'});else window.scrollTo(0,0)}
 }
 function openBox(title,html){$('inside').innerHTML='<div class="row"><h2>'+title+'</h2><button class="close" aria-label="關閉" onclick="modal.close()">×</button></div>'+html;modal.showModal()}
 function sources(){openBox('參考資料','<p>依材料科學基礎課程整理。各主題可延伸閱讀下列教材，公式的符號與正負號請對照課堂定義。</p>'+refs.map(([title,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(title)+' ↗</a>').join(''))}
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s\-‐–_·()（）]/g,'')
-const aliases={'布拉格定律':'峰位 繞射角 bragg law','謝樂公式':'峰變寬 峰寬 雪樂 Scherrer','差排':'位錯','肥粒鐵':'鐵素體','沃斯田鐵':'奧氏體','麻田散鐵':'馬氏體','波來鐵':'珠光體','雪明碳鐵':'滲碳體','玻璃轉移溫度':'玻璃轉換 tg','順向偏壓':'正偏 順偏','逆向偏壓':'反偏 逆偏','空乏區':'耗盡區','費米能階':'費米能級','內建電位':'內建電壓 Vbi'}
+const aliases={'布拉格定律':'峰位 繞射角 bragg law','謝樂公式':'峰變寬 峰寬 雪樂 Scherrer','差排':'位錯','肥粒鐵':'鐵素體','沃斯田鐵':'奧氏體','麻田散鐵':'馬氏體','波來鐵':'珠光體','雪明碳鐵':'滲碳體','玻璃轉移溫度':'玻璃轉換 tg','順向偏壓':'正偏 順偏','逆向偏壓':'反偏 逆偏','空乏區':'耗盡區','費米能階':'費米能級','內建電位':'內建電壓 Vbi','熱傳導係數':'導熱度 熱導','維德曼夫蘭茲定律':'維德曼-弗朗茲','居禮溫度':'居里溫度','尼爾溫度':'奈爾溫度','亞鐵磁性':'鐵氧體','矯頑力':'矯頑磁力','磁域':'磁疇','磁域壁':'磁壁 疇壁','磁矩':'波耳磁元','司乃耳定律':'斯涅爾定律 史奈爾','光吸收':'比爾定律 beer','表面電漿共振':'電漿子 lspr'}
 const lookup=new Map(terms.map(n=>[n,[n,db.get(n)[1]+' '+(aliases[n]||''),db.get(n)[4],db.get(n).slice(2,4).join(' '),db.get(n)[6]].map(norm)]))
 function find(value,list=terms){let v=norm(value);if(!v)return list
 return list.map(n=>{let a=lookup.get(n);return [n,a[0]===v?-2:db.get(n)[1].toLowerCase().split(/[^a-z0-9]+/).includes(v)?-1:a[1].split('/').includes(v)?-1:a.findIndex(z=>z.includes(v))===-1?9:a.findIndex(z=>z.includes(v))]}).filter(p=>p[1]<9).sort((a,b)=>a[1]-b[1]).map(p=>p[0])}
@@ -195,7 +219,20 @@ const calc={
 '晶面間距':[['立方晶格常數 (nm)','h','k','l'],[.4,2,0,0],(a,...u)=>a>0&&u.every(Number.isInteger)&&Math.hypot(...u)>0?'d = '+fmt(a/Math.hypot(...u))+' nm':'晶格常數須為正，指數須為整數且不可全為零'],
 '謝樂公式':[['波長 (nm)','2θ (°)','校正峰寬 (rad)'],[.154,60,.004],(l,a,b)=>l>0&&a>0&&a<180&&b>0?'K = 0.9 時 D ≈ '+fmt(.9*l/(b*Math.cos(a*Math.PI/360)))+' nm':'請確認正波長、正峰寬與 0 至 180° 間的角度'],
 '熱重分析':[['原重 (mg)','剩餘 (mg)'],[10,7],(a,b)=>a>0&&b>=0?'失重率 '+fmt((a-b)/a*100)+'%':'請檢查質量'],
-'虎克定律':[['楊氏模數 (GPa)','微小拉伸應變 (%)'],[200,.05],(a,b)=>a>0&&b>=0?'線彈性範圍內 σ = '+fmt(a*b*10)+' MPa':'請檢查模數及應變']}
+'虎克定律':[['楊氏模數 (GPa)','微小拉伸應變 (%)'],[200,.05],(a,b)=>a>0&&b>=0?'線彈性範圍內 σ = '+fmt(a*b*10)+' MPa':'請檢查模數及應變'],
+'熱膨脹係數':[['原長 (m)','αₗ (10⁻⁶/°C)','溫差 (°C)'],[10,12,40],(l,a,t)=>l>0?'長度變化 ΔL = '+fmt(l*a*t/1000)+' mm':'原長須為正'],
+'熱應力':[['楊氏模數 (GPa)','αₗ (10⁻⁶/°C)','升溫 (°C，降溫填負值)'],[200,12,40],(e,a,t)=>e>0&&a>0?'完全受限時約 '+fmt(Math.abs(e*a*t/1000))+' MPa'+(t>0?' 壓應力':t<0?' 拉應力':''):'模數與膨脹係數須為正'],
+'光子':[['真空波長 (nm)'],[550],l=>l>0?'E = '+fmt(1239.84/l)+' eV':'波長須為正'],
+'司乃耳定律':[['n₁（入射側）','n₂（折射側）','入射角 (°)'],[1,1.33,45],(a,b,t)=>{if(!(a>=1&&b>=1&&t>=0&&t<90))return '折射率須 ≥ 1，角度介於 0° 與 90°';let k=a*Math.sin(t*Math.PI/180)/b;return k>1?'超過臨界角，發生全反射':'折射角 = '+fmt(Math.asin(k)*180/Math.PI)+'°'}],
+'全反射':[['n₁（高折射率側）','n₂（低折射率側）'],[1.33,1],(a,b)=>a>b&&b>=1?'臨界角 = '+fmt(Math.asin(b/a)*180/Math.PI)+'°':'須 n₁ > n₂ ≥ 1 才有全反射'],
+'反射率':[['n₁','n₂'],[1,1.5],(a,b)=>a>=1&&b>=1?'垂直入射 R = '+fmt(100*((b-a)/(b+a))**2)+'%':'折射率須 ≥ 1'],
+'光吸收':[['吸收係數 β (mm⁻¹)','厚度 (mm)'],[.5,2],(b,x)=>b>=0&&x>=0?'剩餘強度 I/I₀ = '+fmt(100*Math.exp(-b*x))+'%（未計反射）':'數值不可為負']}
+const loopTerms=['磁滯曲線','殘磁','矯頑力','飽和磁化量','軟磁材料','硬磁材料']
+function hysteresis(n){if(!loopTerms.includes(n))return ''
+let branch=(hc,d)=>{let p=[];for(let i=-60;i<=60;i++){let h=i/60;p.push((180+h*130).toFixed(1)+' '+(104-72*Math.tanh((h+d*hc)*(hc>.2?4.2:7))).toFixed(1))}return p}
+let loop=(hc,c,w)=>'<path d="M'+branch(hc,1).join('L')+'L'+branch(hc,-1).reverse().join('L')+'Z" fill="'+c+'" fill-opacity=".07" stroke="'+c+'" stroke-width="'+w+'"/>'
+let hard=n!=='軟磁材料',soft=n!=='硬磁材料',t=(x,y,s,c='#465674',a='start')=>'<text x="'+x+'" y="'+y+'" font-size="13" fill="'+c+'" text-anchor="'+a+'">'+s+'</text>'
+return '<h3>看圖理解</h3><svg class="visual loop" viewBox="0 0 360 212" role="img" aria-label="磁滯曲線示意圖，硬磁寬、軟磁窄"><path d="M30 104H336M180 12V200" stroke="#9aa9c3"/>'+t(338,100,'H')+t(186,20,'B')+(hard?loop(.42,'#c2413b',2.6):'')+(soft?loop(.05,'#285ce3',2.2):'')+(hard?'<circle cx="180" cy="37" r="4.5" fill="#c2413b"/><circle cx="125.4" cy="104" r="4.5" fill="#c2413b"/>'+t(172,32,'殘磁 Bᵣ','#a5322d','end')+t(108,122,'矯頑力 −H꜀','#a5322d','end')+t(248,160,'硬磁：迴圈寬','#a5322d'):'')+(soft?t(248,180,'軟磁：迴圈窄','#285ce3'):'')+'</svg><p class="muted">示意圖，未按比例。迴圈面積代表每循環損失的能量。</p>'}
 function calculator(n){if(!calc[n])return ''
 let [labels,values]=calc[n];return '<h3>改個數字試試</h3><div class="box" id="calc">'+labels.map((v,i)=>'<label>'+v+'<input type="number" step="any" value="'+values[i]+'" oninput="compute()"></label>').join('')+'<output id="answer"></output></div>'}
 function compute(){let v=[...$('calc').querySelectorAll('input')].map(i=>i.valueAsNumber),s=v.every(Number.isFinite)?calc[current][2](...v):'';$('answer').textContent=!s||/NaN|Infinity/.test(s)?'請輸入有效數字':s}
