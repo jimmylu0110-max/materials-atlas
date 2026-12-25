@@ -26,8 +26,8 @@ const groups=[
 const cats=groups.flatMap(g=>g.slice(3)),root='材料科學',db=new Map(data.map(t=>[t[0],t])),terms=[...db.keys()],formulas=terms.filter(n=>db.get(n)[4])
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const group=n=>groups.find(g=>g.includes(db.get(n)?.[6]||n)),color=n=>group(n)?.[2]||'#3465e5',id=n=>[root,...groups.map(g=>g[0]),...cats,...terms].indexOf(n)
-const all=[root,...groups.map(g=>g[0]),...cats,...terms]
-const action=n=>'onclick="go(all['+id(n)+'])"'
+const atlasNodeNames=[root,...groups.map(g=>g[0]),...cats,...terms]
+const action=n=>'onclick="go(atlasNodeNames['+id(n)+'])"'
 function item(n,sub='',num=''){return '<button class="item" '+action(n)+'>'+(num?'<i>'+num+'</i>':'<i class="dot" style="--c:'+color(n)+'"></i>')+'<span>'+esc(n)+'<small>'+esc(sub)+'</small></span><em>›</em></button>'}
 function chip(n){return '<button class="chip" '+action(n)+'>'+esc(n)+'</button>'}
 function lattice(){
@@ -149,7 +149,7 @@ h+='<h3>怎麼理解？</h3><p>'+esc(e)+'</p>'+calculator(n)+'<h3>關聯概念</
 panel.innerHTML=h+detailsFooter();panel.scrollTop=0;if($('answer'))compute()
 }
 function go(n,push=true){
-if(!all.includes(n))n=root
+if(!atlasNodeNames.includes(n))n=root
 if(n===root)route=-1
 current=n;page=0;modal.close();res.hidden=true;q.value='';q.blur()
 if(push&&decodeURIComponent(location.hash.slice(1))!==n)history.pushState({},'', '#'+encodeURIComponent(n))
