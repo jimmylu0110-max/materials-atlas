@@ -17,13 +17,6 @@ map:'M3 3H9V9H3ZM15 15H21V21H15ZM3 15H9V21H3ZM15 3H21V9H15ZM9 6H15M6 9V15M18 9V1
 book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21'}
 function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
 document.querySelectorAll('[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
-const groups=[
-['結構與缺陷','cube','#2350c0','晶體結構','缺陷與擴散'],
-['熱力與相變','flame','#a94a08','熱力學','相圖與相變','熱性質'],
-['金屬與力學','gear','#08705f','機械性質','金屬與熱處理'],
-['電磁光與元件','bolt','#6a33c2','電子材料','半導體元件','磁性材料','光學性質'],
-['材料種類','layers','#b02a68','高分子','陶瓷與複合材料'],
-['分析與防蝕','scope','#0b6488','材料分析','腐蝕與電化學']]
 const cats=groups.flatMap(g=>g.slice(3)),root='材料科學',db=new Map(data.map(t=>[t[0],t])),terms=[...db.keys()],formulas=terms.filter(n=>db.get(n)[4])
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 // a/b 一律畫成上下分數，^(…) 畫成上標
@@ -159,19 +152,21 @@ const mark=n=>!course?'':course.sure.includes(n)?'lit':course.est.includes(n)?'e
 const taught=list=>list.filter(n=>mark(n)==='lit'||mark(n)==='est').length
 const isField=n=>groups.some(g=>g[0]===n)
 const termsOf=n=>db.has(n)?[n]:cats.includes(n)?within(n):isField(n)?group(n).slice(3).flatMap(within):terms
-function state(n){if(!course||n===root)return '';if(db.has(n))return mark(n);let l=termsOf(n);return l.some(t=>mark(t)==='lit')?'lit':l.some(t=>mark(t)==='est')?'est':'dim'}
-function branch(n,trail){if(n===root)return groups.map(g=>g[0]);if(isField(n))return group(n).slice(3)
-let list=cats.includes(n)?within(n):neighbors(n).filter(t=>!trail.includes(t));if(!course)return list
-// 教過的排在正中間，打開主題就看得到
-let off=list.filter(t=>mark(t)==='dim'),half=off.length>>1
-return [...off.slice(0,half),...list.filter(t=>mark(t)==='lit'),...list.filter(t=>mark(t)==='est'),...off.slice(half)]}
+function state(n){if(!course||n===root||isMore(n))return '';if(db.has(n))return mark(n);let l=termsOf(n);return l.some(t=>mark(t)==='lit')?'lit':l.some(t=>mark(t)==='est')?'est':'dim'}
+const extra=n=>within(n).filter(t=>!concept.get(n).core.includes(t))
+const unfolded=new Set(),isMore=n=>n.startsWith('＋')
+function branch(n,trail){if(n===root)return groups.map(g=>g[0]);if(isField(n))return group(n).slice(3);if(isMore(n))return []
+let topic=cats.includes(n),rest=topic?extra(n):[],list=topic?[...concept.get(n).core,...(unfolded.has(n)?rest:[])]:neighbors(n).filter(t=>!trail.includes(t))
+if(course&&topic&&!unfolded.has(n))list=[...list,...rest.filter(t=>course.sure.includes(t))]
+let left=topic?rest.filter(t=>!list.includes(t)).length:0
+return left?[...list,'＋ 其他 '+left+' 個']:list}
 const pen=document.createElement('canvas').getContext('2d')
 function place(name,trail,parent,side,near,Y){
-let depth=trail.length,kind=!depth?'root':isField(name)?'group':cats.includes(name)?'topic':'term',fs={root:20,group:17,topic:16,term:15.5}[kind]
+let depth=trail.length,kind=!depth?'root':isMore(name)?'more':isField(name)?'group':cats.includes(name)?'topic':'term',fs={root:20,group:17,topic:16,term:15.5,more:14.5}[kind]
 pen.font='700 '+fs+'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'
 let num=course&&(kind==='group'||kind==='topic')?taught(termsOf(name)):0
-let w=Math.ceil(pen.measureText(name).width)+{root:44,group:60,topic:44,term:42}[kind]+(num?22+String(num).length*8:0),h={root:64,group:50,topic:46,term:40}[kind]
-let node={name,trail,key:trail.join('>'),parent,side,kind,num,w,h,y:Y,l:side<0?near-w:side>0?near:-w/2};nodes.push(node);return node}
+let w=Math.ceil(pen.measureText(name).width)+{root:44,group:60,topic:44,term:42,more:30}[kind]+(num?22+String(num).length*8:0),h={root:64,group:50,topic:38,term:40,more:36}[kind]
+let node={name,trail,c:kind==='more'?parent.c:color(name),key:trail.join('>'),parent,side,kind,num,w,h,y:Y,l:side<0?near-w:side>0?near:-w/2};nodes.push(node);return node}
 const tip=(n,side)=>side<0?n.l:n.l+n.w
 function sprout(from,side){let list=branch(from.name,from.trail),step=from.kind==='root'?66:from.kind==='group'?58:48,rim=side*Math.max(...nodes.filter(n=>n.trail.length===from.trail.length&&(n.side===side||!n.side)).map(n=>side*tip(n,side)))
 return list.map((v,i)=>{let n=place(v,[...from.trail,v],from,side,rim+side*54,from.y+(i-(list.length-1)/2)*step);n.rim=rim;return n})}
@@ -181,7 +176,7 @@ let hub=place(root,[],null,0,0,0)
 if(small)sprout(hub,1)
 else{
 // 寬螢幕：領域和主題固定攤開在左右兩側
-let sides=[groups.slice(0,3),groups.slice(3)],step=60,gap=26,tall=l=>l.reduce((a,g)=>a+(g.length-3)*step,0)+(l.length-1)*gap
+let sides=[groups.slice(0,3),groups.slice(3)],step=46,gap=30,tall=l=>l.reduce((a,g)=>a+(g.length-3)*step,0)+(l.length-1)*gap
 sides.forEach((list,k)=>{let side=k?1:-1,top=-tall(list)/2,made=list.map(g=>{let size=(g.length-3)*step,n=place(g[0],[g[0]],hub,side,tip(hub,side)+side*50,top+size/2);n.top=top;top+=size+gap;return [n,g]})
 let out=Math.max(...made.map(([n])=>n.w))
 made.forEach(([n,g])=>g.slice(3).forEach((c,j)=>place(c,[g[0],c],n,side,tip(hub,side)+side*(50+out+44),n.top+(j+.5)*step)))})}
@@ -192,17 +187,18 @@ if(d===path.length&&!open)break
 let kids=sprout(tail,tail.side);tail=kids.find(k=>k.name===path[d])}
 let onPath=n=>n.trail.length&&n.trail.every((v,i)=>path[i]===v)
 let wire=nodes.filter(n=>n.parent).map(n=>{let a=tip(n.parent,n.side),e=n.rim??a,b=n.side<0?n.l+n.w:n.l,m=(e+b)/2,hot=onPath(n)
-return '<path d="M'+a+' '+n.parent.y+'H'+e+'C'+m+' '+n.parent.y+' '+m+' '+n.y+' '+b+' '+n.y+'" stroke="'+(state(n.name)==='dim'&&!hot?'#c3ccda':color(n.name))+'" stroke-width="'+(hot?4:2.2)+'"/>'}).join('')
+return '<path d="M'+a+' '+n.parent.y+'H'+e+'C'+m+' '+n.parent.y+' '+m+' '+n.y+' '+b+' '+n.y+'" stroke="'+(state(n.name)==='dim'&&!hot?'#c3ccda':n.c)+'" stroke-width="'+(hot?4:2.2)+'"/>'}).join('')
 scene.innerHTML='<svg class="wires" width="1" height="1" fill="none">'+wire+'</svg>'+nodes.map((n,i)=>{let isOpen=n.kind==='root'||onPath(n)&&(n.trail.length<path.length||open)
-return '<button class="node '+n.kind+' '+state(n.name)+(n.key&&n.key===path.join('>')?' now':'')+(shown.size&&!shown.has(n.key)?' new':'')+'" data-k="'+i+'" style="--c:'+color(n.name)+';left:'+n.l+'px;top:'+(n.y-n.h/2)+'px;width:'+n.w+'px;height:'+n.h+'px" aria-expanded="'+isOpen+'" onclick="tap('+i+')">'+(n.kind==='group'?'<i>'+icon(group(n.name)[1])+'</i>':n.kind==='root'?'':'<i class="dot"></i>')+'<span>'+esc(n.name)+'</span>'+(n.num?'<b>'+n.num+'</b>':'')+'</button>'}).join('')
+return '<button class="node '+n.kind+' '+state(n.name)+(n.key&&n.key===path.join('>')?' now':'')+(shown.size&&!shown.has(n.key)?' new':'')+'" data-k="'+i+'" style="--c:'+n.c+';left:'+n.l+'px;top:'+(n.y-n.h/2)+'px;width:'+n.w+'px;height:'+n.h+'px" aria-expanded="'+isOpen+'" onclick="tap('+i+')">'+(n.kind==='group'?'<i>'+icon(group(n.name)[1])+'</i>':n.kind==='root'?'':n.kind==='more'?'':'<i class="dot"></i>')+'<span>'+esc(n.name)+'</span>'+(n.num?'<b>'+n.num+'</b>':'')+'</button>'}).join('')
 $('crumb').innerHTML=(path.length?'<button onclick="home()">'+icon('map')+'收合全部</button>':'')+(course?'<span class="flag">正在標示：<b>'+esc(course.n)+'</b><button aria-label="取消課程標示" onclick="pick(-1)">×</button></span>':'')
 }
 function tap(i){let n=nodes[i]
 if(n.kind==='root')return home()
+if(n.kind==='more'){unfolded.add(n.parent.name);path=n.parent.trail;open=true;return show(n.parent.name)}
 if(n.key===path.join('>'))open=!open;else{path=n.trail;open=true}
 show(n.name);scene.querySelector('[data-k="'+nodes.findIndex(v=>v.key===n.key)+'"]')?.focus({preventScroll:true})}
 function show(n,push=true){current=n;remember(push);draw();follow();detail()}
-function home(){path=[];open=false;current=root;route=-1;remember(true);draw();fit();course?courseCard():detail()}
+function home(){path=[];open=false;unfolded.clear();current=root;route=-1;remember(true);draw();fit();course?courseCard():detail()}
 function remember(push){try{if(push&&decodeURIComponent(location.hash.slice(1))!==current)history.pushState({},'','#'+encodeURIComponent(current))}catch{}}
 let year=1
 function shelf(){
@@ -234,16 +230,19 @@ function detailsFooter(){return '<div class="foot"><button onclick="sources()">�
 function detail(){
 let n=current,t=db.get(n),g=group(n),h=''
 if(n===root){
-h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="stats">'+[cats.length,terms.length,formulas.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['主題','名詞','公式條目'][j]+'</small></div>').join('')+'</div><h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
+h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>一句話串起來</strong><br>製程改變結構，結構決定性質，性質決定用途。先看懂 '+cats.length+' 個核心觀念，名詞自然有地方放。</div><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
+}else if(cats.includes(n)){
+let v=concept.get(n),core=v.core,rest=extra(n),fx=core.filter(k=>db.get(k)[4]).slice(0,3)
+let fold=k=>'<details class="'+mark(k)+'"><summary>'+esc(k)+'<small>'+esc(db.get(k)[1])+'</small></summary><p>'+math(db.get(k)[2])+'</p><button class="link" '+action(k)+'>看完整說明 ›</button></details>'
+h='<button class="badge" '+action(g[0])+'>'+g[0]+'</button><h1>'+n+'</h1><p class="idea">'+math(v.idea)+'</p>'+figure(n)+'<div class="box eg"><strong>舉例</strong><br>'+math(v.eg)+'</div>'+(fx.length?'<h3>關鍵公式</h3>'+fx.map(k=>'<div class="box formula"><strong>'+esc(k)+'</strong><br>'+math(db.get(k)[4])+'</div>').join(''):'')+'<h3>必懂 '+core.length+' 個</h3>'+core.map(fold).join('')+(rest.length?'<details class="rest"'+(course&&taught(rest)?' open':'')+'><summary>其他 '+rest.length+' 個，看得懂就好</summary>'+rest.map(fold).join('')+'</details>':'')+'<button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }else if(!t){
-let list=cats.includes(n)?within(n):g.slice(3)
-h='<div class="badge">'+(cats.includes(n)?g[0]:'探索領域')+'</div><h1>'+n+'</h1><p>'+list.length+(cats.includes(n)?' 個名詞，點選查看說明與關聯。':' 個主題，選一個開始探索。')+'</p>'+list.map(v=>item(v,db.get(v)?.[1]||within(v).length+' 個名詞',done.includes(v)?'✓':'')).join('')
+h='<div class="badge">大觀念</div><h1>'+n+'</h1><p class="idea">'+math(fields.find(f=>f[0]===n)[3])+'</p>'+g.slice(3).map(v=>item(v,concept.get(v).idea)).join('')
 }else{
 let [,en,d,e,f,,c]=t,rel=neighbors(n),s=route>=0?steps(route):[],k=s.indexOf(n)
 h='<div class="row"><button class="badge" '+action(c)+'>‹ '+c+'</button><button aria-label="收藏" class="'+(saved.includes(n)?'saved':'')+'" onclick="toggle(saved)"><i>'+icon('save')+'</i></button></div><h1>'+n+'</h1><small>'+esc(en)+'</small><p>'+math(d)+'</p>'
 if(k>=0)h+='<div class="box"><strong>'+routes[route][0]+'</strong><br>第 '+(k+1)+' 步，共 '+s.length+' 步　'+(k?chip(s[k-1]):'')+(s[k+1]?'<button class="primary" '+action(s[k+1])+'>下一步　'+s[k+1]+' →</button>':'<p>'+routes[route][2]+'</p><button onclick="go(\'\')">回到路線</button>')+'</div>'
 if(f)h+='<h3>公式與條件</h3><div class="box formula">'+math(f)+'</div>'
-h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p>'+hysteresis(n)+calculator(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個主題</button>'
+h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>放進「'+c+'」來看</h3>'+figure(c)+calculator(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }
 panel.innerHTML=h+detailsFooter();panel.scrollTop=0;if($('answer'))compute()
 }
@@ -253,6 +252,7 @@ modal.close();res.hidden=true;q.value='';q.blur()
 if(n===root){path=[];open=false;route=-1;current=root;remember(push);draw();fit(push);detail();return}
 // 正好是眼前長出來的節點就往外接，否則從它所屬的主題展開
 let here=path.join('>'),kid=path.length>1&&nodes.find(v=>v.name===n&&v.parent&&v.parent.key===here)
+if(!kid&&db.has(n)&&!concept.get(db.get(n)[6]).core.includes(n))unfolded.add(db.get(n)[6])
 path=kid?kid.trail:isField(n)?[n]:cats.includes(n)?[group(n)[0],n]:[group(n)[0],db.get(n)[6],n]
 open=true;show(n,push)}
 function openBox(title,html){$('inside').innerHTML='<div class="row"><h2>'+title+'</h2><button class="close" aria-label="關閉" onclick="modal.close()">×</button></div>'+html;modal.showModal()}
@@ -278,12 +278,12 @@ else if(e.key==='Escape'){res.hidden=true;q.blur()}
 else if(document.activeElement===q){if(e.key==='Enter'&&hits[selected])go(hits[selected]);else if(e.key.startsWith('Arrow')&&hits.length){e.preventDefault();selected=(selected+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;highlight()}}})
 function catalog(title){
 let list={'已學會':done,'我的收藏':saved,'公式庫':formulas,'全部名詞':terms}[title]
-openBox(title+' · '+list.length,'<div class="row"><input type="search" placeholder="在清單中搜尋" id="filter"><select style="max-width:43%" id="sel" aria-label="主題"><option value="">全部主題</option>'+cats.map(c=>'<option>'+c+'</option>').join('')+'</select></div><div id="items"></div>')
+openBox(title+' · '+list.length,'<div class="row"><input type="search" placeholder="在清單中搜尋" id="filter"><select style="max-width:43%" id="sel" aria-label="主題"><option value="">全部觀念</option>'+cats.map(c=>'<option>'+c+'</option>').join('')+'</select></div><div id="items"></div>')
 function fill(){let c=$('sel').value;$('items').innerHTML=find($('filter').value,list.filter(n=>db.has(n)&&(!c||db.get(n)[6]===c))).map(n=>item(n,db.get(n)[title==='公式庫'?4:1])).join('')||'<p>'+(list.length?'找不到相符的項目。':title==='我的收藏'?'點名詞右上方的書籤，就能在這裡複習。':'讀完名詞後，點「標記為已學會」就會記錄在此裝置。')+'</p>'}
 $('filter').oninput=$('sel').onchange=fill;fill()}
 const shuffle=a=>{for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function quiz(){let list=shuffle(within(db.get(current)[6])),opts=list.slice(0,4),key=opts[Math.floor(Math.random()*4)]
-openBox('觀念自測 · '+db.get(current)[6],'<p>'+math(db.get(key)[2])+'</p><h3>這是哪個概念？</h3><div id="opts">'+opts.map(n=>'<button class="item">'+n+'</button>').join('')+'</div><div id="feedback"></div>')
+function quiz(){let topic=db.get(current)?.[6]||current,list=shuffle(within(topic)),opts=list.slice(0,4),key=opts[Math.floor(Math.random()*4)]
+openBox('觀念自測 · '+topic,'<p>'+math(db.get(key)[2])+'</p><h3>這是哪個概念？</h3><div id="opts">'+opts.map(n=>'<button class="item">'+n+'</button>').join('')+'</div><div id="feedback"></div>')
 for(let b of $('opts').children)b.onclick=()=>{for(let a of $('opts').children)a.disabled=true;$('feedback').innerHTML='<p><b>'+(b.textContent===key?'答對了！':'再想想，答案是')+key+'</b><br>'+math(db.get(key)[3])+'</p>'+chip(key)+'<button class="primary" onclick="quiz()">再練一題</button>'}}
 const fmt=v=>Number(v.toPrecision(5))
 const calc={
@@ -302,12 +302,6 @@ const calc={
 '全反射':[['n₁（高折射率側）','n₂（低折射率側）'],[1.33,1],(a,b)=>a>b&&b>=1?'臨界角 = '+fmt(Math.asin(b/a)*180/Math.PI)+'°':'須 n₁ > n₂ ≥ 1 才有全反射'],
 '反射率':[['n₁','n₂'],[1,1.5],(a,b)=>a>=1&&b>=1?'垂直入射 R = '+fmt(100*((b-a)/(b+a))**2)+'%':'折射率須 ≥ 1'],
 '光吸收':[['吸收係數 β (mm⁻¹)','厚度 (mm)'],[.5,2],(b,x)=>b>=0&&x>=0?'剩餘強度 I/I₀ = '+fmt(100*Math.exp(-b*x))+'%（未計反射）':'數值不可為負']}
-const loopTerms=['磁滯曲線','殘磁','矯頑力','飽和磁化量','軟磁材料','硬磁材料']
-function hysteresis(n){if(!loopTerms.includes(n))return ''
-let branch=(hc,d)=>{let p=[];for(let i=-60;i<=60;i++){let h=i/60;p.push((180+h*130).toFixed(1)+' '+(104-72*Math.tanh((h+d*hc)*(hc>.2?4.2:7))).toFixed(1))}return p}
-let loop=(hc,c,w)=>'<path d="M'+branch(hc,1).join('L')+'L'+branch(hc,-1).reverse().join('L')+'Z" fill="'+c+'" fill-opacity=".07" stroke="'+c+'" stroke-width="'+w+'"/>'
-let hard=n!=='軟磁材料',soft=n!=='硬磁材料',t=(x,y,s,c='#465674',a='start')=>'<text x="'+x+'" y="'+y+'" font-size="13" fill="'+c+'" text-anchor="'+a+'">'+s+'</text>'
-return '<h3>看圖理解</h3><svg class="visual loop" viewBox="0 0 360 212" role="img" aria-label="磁滯曲線示意圖，硬磁寬、軟磁窄"><path d="M30 104H336M180 12V200" stroke="#9aa9c3"/>'+t(338,100,'H')+t(186,20,'B')+(hard?loop(.42,'#c2413b',2.6):'')+(soft?loop(.05,'#285ce3',2.2):'')+(hard?'<circle cx="180" cy="37" r="4.5" fill="#c2413b"/><circle cx="125.4" cy="104" r="4.5" fill="#c2413b"/>'+t(172,32,'殘磁 Bᵣ','#a5322d','end')+t(108,122,'矯頑力 −H꜀','#a5322d','end')+t(248,160,'硬磁：迴圈寬','#a5322d'):'')+(soft?t(248,180,'軟磁：迴圈窄','#285ce3'):'')+'</svg><p class="muted">示意圖，未按比例。迴圈面積代表每循環損失的能量。</p>'}
 function calculator(n){if(!calc[n])return ''
 let [labels,values]=calc[n];return '<h3>改個數字試試</h3><div class="box" id="calc">'+labels.map((v,i)=>'<label>'+math(v)+'<input type="number" step="any" value="'+values[i]+'" oninput="compute()"></label>').join('')+'<output id="answer"></output></div>'}
 function compute(){let v=[...$('calc').querySelectorAll('input')].map(i=>i.valueAsNumber),s=v.every(Number.isFinite)?calc[current][2](...v):'';$('answer').innerHTML=!s||/NaN|Infinity/.test(s)?'請輸入有效數字':math(s)}
