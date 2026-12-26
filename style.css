@@ -99,3 +99,28 @@ body,input,select,button{color:var(--ink)}html,body,header{background:var(--pape
 @media(min-width:681px) and (max-width:800px){#shelfBtn u{display:none}}
 @media(max-width:380px){.brand svg{display:none}.brand{font-size:17px}nav{gap:9px}}
 @media(max-width:345px){.brand{font-size:15px;letter-spacing:0}nav{gap:7px}nav button:not(#bright){font-size:13px}#shelfBtn{padding:6px 7px;gap:4px}.lead{gap:7px}}
+
+/* 公式符號和拉桿同色 */
+.eq{--v0:#ffb347;--v1:#6fe3c1;--v2:#a5c5ff;--v3:#ff9fcb}.eq var{font-style:normal;font-weight:700;border-radius:5px;padding:0 2px}
+.eq .v0{color:var(--v0)}.eq .v1{color:var(--v1)}.eq .v2{color:var(--v2)}.eq .v3{color:var(--v3)}
+.eq[data-on="0"] .v0,.eq[data-on="1"] .v1,.eq[data-on="2"] .v2,.eq[data-on="3"] .v3{background:color-mix(in srgb,currentColor 28%,transparent)}
+.eq>#simeq{color:#dfe7f6}.eq>p{margin:6px 0 0;font-size:14px;line-height:1.6;color:#b9c6dc}
+.sym{display:inline-block;margin-right:9px;padding:2px 10px;border-radius:7px;color:#0f1b33;font-size:16px;font-weight:700;line-height:1.5}.sym var{font-style:normal}.s0{background:#ffb347}.s1{background:#6fe3c1}.s2{background:#a5c5ff}.s3{background:#ff9fcb}
+.knob label{display:flex;align-items:center;flex-wrap:wrap;gap:3px 0}
+/* 拉桿與關鍵值 */
+.track{grid-column:1/-1;position:relative;height:calc(34px + var(--rows,0)*20px)}
+.knob .track input[type=range]{appearance:none;-webkit-appearance:none;position:absolute;left:0;top:0;width:100%;height:30px;background:none;cursor:pointer;touch-action:pan-y}
+.track input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#1d4fd0 calc(11px + (100% - 22px)*var(--f)),#9fb0ca 0)}
+.track input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#1d4fd0 calc(11px + (100% - 22px)*var(--f)),#9fb0ca 0)}
+.track input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#1d4fd0;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+.track input::-moz-range-thumb{box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:#1d4fd0;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+.track input:focus-visible{outline:3px solid #ffb347;outline-offset:2px;border-radius:8px}
+.marks button{position:absolute;top:2px;left:calc(11px + (100% - 22px)*var(--f));height:calc(30px + var(--r)*20px + 18px);width:0;padding:0;display:block}
+.marks i{position:absolute;left:-1.5px;top:0;width:3px;height:calc(28px + var(--r)*20px);border-radius:2px;background:#c2410c}
+.marks span{position:absolute;top:calc(28px + var(--r)*20px);left:0;transform:translateX(calc(var(--f)*-100%));white-space:nowrap;font-size:13px;font-weight:700;line-height:20px;color:#a3360a;background:var(--soft);padding:0 3px;border-radius:4px}
+.marks .ref i{background:#5b6b85;width:2px}.marks .ref span{color:var(--ink2);font-weight:500}.marks .hit span{background:#c2410c;color:#fff}.marks .ref.hit span{background:#44536d;color:#fff}
+:root:is([data-level="1"],[data-level="2"]) .marks :not(.ref):not(.hit)>span{color:#ffb38a}:root:is([data-level="1"],[data-level="2"]) .marks button:not(.ref)>i{background:#ff9a63}
+@media(prefers-reduced-motion:no-preference){.marks .hit span{animation:pop .25s}@keyframes pop{40%{scale:1.12}}}
+.stick{background:var(--paper)}.stick .fig{display:block}#panel{container-type:size}
+@container (min-height:330px){.stick{position:sticky;top:calc(var(--pt,26px)*-1);z-index:4;margin-top:12px;border-radius:12px 12px 0 0;box-shadow:0 8px 14px -10px #0007}.sim .stick .fig{margin:0;max-height:56cqh}.knob,.knob *{scroll-margin-top:56cqh}}
+@media(max-width:960px){#panel{--pt:4px}#side,.tall #side{height:var(--sh,52dvh)}}

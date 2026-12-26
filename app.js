@@ -27,9 +27,10 @@ const frac=(a,b)=>'<span class="frac"><span>'+bare(a)+'</span><span class="sr">�
 function atom(){let c=s[i]
 if(c==='^'&&s[i+1]==='('){i+=2;let h=seq(')');i++;return {h:'<sup>'+h+'</sup>'}}
 if(c==='_'&&s[i+1]==='('){i+=2;let h=seq(')');i++;return {h:'<sub>'+h+'</sub>'}}
+if(c==='‹'){let k=s[i+1];i+=3;let h=seq('›');i++;return {h:'<var class="v'+k+'">'+h+'</var>'}}
 if(OPEN[c]){i++;let e=OPEN[c],inner=seq(e);i++;return {h:c+inner+e,inner}}
 i++;return {h:esc(c)}}
-function product(){let p=[];while(i<s.length&&!STOP.test(s[i])&&!')]/'.includes(s[i]))p.push(atom());return p}
+function product(){let p=[];while(i<s.length&&!STOP.test(s[i])&&!')]/›'.includes(s[i]))p.push(atom());return p}
 function seq(end){let out='',p=[]
 while(i<s.length&&s[i]!==end){let c=s[i]
 if(c==='/'&&p.length){i++;let q=product();p=q.length?[{h:frac(p,q)}]:[...p,{h:'/'}]}
@@ -351,20 +352,39 @@ for(let b of $('opts').children)b.onclick=()=>{for(let a of $('opts').children)a
 const fmt=v=>Number(v.toPrecision(5))
 const simVals={}
 let simKey='',playing=0
+const simOf=k=>termSims[k]||sims[k],call=(f,...x)=>typeof f==='function'?f(...x):f
+const badge=(i,v)=>{let s=call(eqs[simKey].s[i],v);return s?math('‹'+i+':'+s+'›'):''}
+// 拉桿位置和數值的換算（對數變因用 log10）
+const toPos=(p,x)=>p[5]?Math.log10(x):x,share=(p,x)=>(toPos(p,x)-toPos(p,p[1]))/(toPos(p,p[2])-toPos(p,p[1]))
+// 關鍵值取四位有效數字；第三格 1／−1 表示要落在大於／小於那一側
+const marksOf=(i,v)=>{let p=simOf(simKey).p[i];return (call(eqs[simKey].m[i],v)||[]).map(([x,t,k])=>{let u=10**(Math.floor(Math.log10(Math.abs(x)||1))-3),y=k===1?Math.ceil(x/u-1e-6)*u:k===-1?Math.floor(x/u+1e-6)*u:x;return [+y.toPrecision(4),t,k==='r']}).filter(m=>Number.isFinite(m[0])&&m[0]>=p[1]&&m[0]<=p[2])}
 function simBox(n){simKey=termSims[n]?n:db.has(n)?db.get(n)[6]:n
-let S=termSims[simKey]||sims[simKey],v=simVals[simKey]??=S.p.map(p=>Array.isArray(p)?p[4]:p.d)
-return '<section class="sim"><svg id="simfig" class="fig" viewBox="0 0 360 222" role="img" aria-label="'+esc(simKey)+'示意圖"></svg><div class="eq"><div>'+math(eqs[simKey][0])+'</div><div id="simeq"></div></div><div class="knobs">'+S.p.map((p,i)=>Array.isArray(p)?'<div class="knob"><label for="kn'+i+'">'+math(p[0])+'</label><input type="number" id="kn'+i+'" min="'+p[1]+'" max="'+p[2]+'" step="any" value="'+v[i]+'" oninput="turn('+i+',this)" onchange="turn('+i+',this,1)"><button class="play" aria-label="自動播放'+esc(p[0])+'的變化" onclick="play('+i+')">▶</button><input type="range" id="kr'+i+'" aria-label="'+esc(p[0])+'" '+(p[5]?'min="'+Math.log10(p[1])+'" max="'+Math.log10(p[2])+'" step="0.01" value="'+Math.log10(v[i])+'"':'min="'+p[1]+'" max="'+p[2]+'" step="'+p[3]+'" value="'+v[i]+'"')+' oninput="turn('+i+',this)"><small>'+p[1]+'</small><small>'+p[2]+'</small></div>':'<div class="pickone"><b>'+p.l+'</b><div>'+p.o.map((o,j)=>'<button aria-pressed="'+(v[i]===j)+'" onclick="choose('+i+','+j+')">'+o+'</button>').join('')+'</div></div>').join('')+'</div><div id="simout" aria-live="polite"></div><button class="link" onclick="resetSim()">恢復預設值</button><h3>圖怎麼看</h3><ol>'+S.read.map(t=>'<li>'+math(t)+'</li>').join('')+'</ol></section>'}
-function runSim(){let S=termSims[simKey]||sims[simKey],v=simVals[simKey],r=S.f(v);$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simeq').innerHTML=math(eqs[simKey][1](v,r))}
-function turn(i,el,done){let S=termSims[simKey]||sims[simKey],p=S.p[i],x=el.valueAsNumber;if(el.type==='range'){cancelAnimationFrame(playing);if(p[5])x=+(10**x).toPrecision(2)}
-if(!Number.isFinite(x)){if(done)el.value=simVals[simKey][i];return}
-x=Math.min(p[2],Math.max(p[1],x));if(Number.isInteger(p[3])&&el.type!=='range'&&p[3]===1&&p[2]<=3)x=Math.round(x);simVals[simKey][i]=x
-if(el.type==='range')$('kn'+i).value=x;else{$('kr'+i).value=p[5]?Math.log10(x):x;if(done)el.value=x}
-runSim()}
-function choose(i,j){simVals[simKey][i]=j;let b=panel.querySelectorAll('.pickone')[(termSims[simKey]||sims[simKey]).p.slice(0,i).filter(p=>!Array.isArray(p)).length];b.querySelectorAll('button').forEach((e,k)=>e.setAttribute('aria-pressed',k===j));runSim()}
+let S=simOf(simKey),v=simVals[simKey]??=S.p.map(p=>Array.isArray(p)?p[4]:p.d)
+return '<section class="sim"><div class="stick"><svg id="simfig" class="fig" viewBox="0 0 360 '+(S.h||222)+'" role="img" aria-label="'+esc(simKey)+'示意圖"></svg></div><div class="eq" id="simbox"><div id="simf"></div><div id="simeq"></div><p>'+math(eqs[simKey].w)+'</p></div><div class="knobs">'+S.p.map((p,i)=>{let tag=eqs[simKey].s[i]?'<span class="sym s'+i+'" id="sy'+i+'"></span>':'';return Array.isArray(p)?'<div class="knob k'+i+'" onfocusin="lightUp('+i+')" onpointerdown="lightUp('+i+')"><label for="kn'+i+'">'+tag+'<span>'+math(p[0])+'</span></label><input type="number" id="kn'+i+'" min="'+p[1]+'" max="'+p[2]+'" step="any" value="'+v[i]+'" oninput="turn('+i+',this)" onchange="turn('+i+',this,1)"><button class="play" aria-label="自動播放'+esc(p[0])+'的變化" onclick="play('+i+')">▶</button><div class="track"><div class="marks" id="km'+i+'"></div><input type="range" id="kr'+i+'" aria-label="'+esc(p[0])+'" min="'+toPos(p,p[1])+'" max="'+toPos(p,p[2])+'" step="any" value="'+toPos(p,v[i])+'" oninput="turn('+i+',this)" onkeydown="nudge('+i+',event)"></div><small>'+p[1]+'</small><small>'+p[2]+'</small></div>':'<div class="pickone"><b>'+tag+p.l+'</b><div>'+p.o.map((o,j)=>'<button aria-pressed="'+(v[i]===j)+'" onclick="choose('+i+','+j+')">'+o+'</button>').join('')+'</div></div>'}).join('')+'</div><div id="simout" aria-live="polite"></div><button class="link" onclick="resetSim()">恢復預設值</button><h3>圖怎麼看</h3><ol>'+S.read.map(t=>'<li>'+math(t)+'</li>').join('')+'</ol></section>'}
+const lightUp=i=>{$('simbox').dataset.on=i}
+function runSim(){let S=simOf(simKey),v=simVals[simKey],e=eqs[simKey],r=S.f(v),lines=l=>l.map(t=>'<div>'+math(t)+'</div>').join('')
+$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simf').innerHTML=lines(call(e.f,v));$('simeq').innerHTML=lines(e.v(v,r))
+S.p.forEach((p,i)=>{if($('sy'+i))$('sy'+i).innerHTML=badge(i,v);if(!Array.isArray(p))return
+$('kr'+i).style.setProperty('--f',share(p,v[i]));let ends=[-1,-1,-1],rows=0
+$('km'+i).innerHTML=marksOf(i,v).sort((a,b)=>a[0]-b[0]).map(([x,t,ref])=>{let f=share(p,x),w=t.length*.047+.02,a=f-w*f,k=ends.findIndex(q=>a>q);if(k<0)k=2;ends[k]=a+w;rows=Math.max(rows,k+1);return '<button tabindex="-1" class="'+(ref?'ref':'')+(Math.abs(x-v[i])<=Math.abs(x)*1e-6?' hit':'')+'" style="--f:'+f+';--r:'+k+'" title="'+t+'：'+x+'" onclick="setKnob('+i+','+x+')"><i></i><span>'+t+'</span></button>'}).join('')
+$('km'+i).parentNode.style.setProperty('--rows',rows)})}
+function setKnob(i,x){cancelAnimationFrame(playing);let p=simOf(simKey).p[i];simVals[simKey][i]=x;$('kn'+i).value=x;$('kr'+i).value=toPos(p,x);lightUp(i);runSim()}
+const tidy=(p,x)=>Math.min(p[2],Math.max(p[1],p[5]?+x.toPrecision(2):+(Math.round(x/p[3])*p[3]).toPrecision(6)))
+function turn(i,el,done){let p=simOf(simKey).p[i],x=el.valueAsNumber
+if(el.type==='range'){cancelAnimationFrame(playing);let range=el.max-el.min,near=marksOf(i,simVals[simKey]).map(m=>[Math.abs(toPos(p,m[0])-x)/range,m[0]]).sort((a,b)=>a[0]-b[0])[0]
+x=near&&near[0]<.018?near[1]:tidy(p,p[5]?10**x:x);el.value=toPos(p,x);$('kn'+i).value=x}
+else{if(!Number.isFinite(x)){if(done)el.value=simVals[simKey][i];return}
+x=Math.min(p[2],Math.max(p[1],x));if(p[3]===1&&p[2]<=3)x=Math.round(x);$('kr'+i).value=toPos(p,x);if(done)el.value=x}
+simVals[simKey][i]=x;runSim()}
+// 方向鍵一次走一格，不吸附，才不會卡在關鍵值
+function nudge(i,e){let d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!d)return;e.preventDefault();let p=simOf(simKey).p[i],x=simVals[simKey][i];setKnob(i,p[5]?tidy(p,x*10**(d*.05)):tidy(p,x+d*p[3]))}
+function choose(i,j){simVals[simKey][i]=j;let b=panel.querySelectorAll('.pickone')[simOf(simKey).p.slice(0,i).filter(p=>!Array.isArray(p)).length];b.querySelectorAll('button').forEach((e,k)=>e.setAttribute('aria-pressed',k===j));lightUp(i);runSim()}
 function resetSim(){cancelAnimationFrame(playing);delete simVals[simKey];let t=panel.scrollTop;detail();panel.scrollTop=t}
-// 讓一個變因從最小跑到最大，其他固定，看圖怎麼變
-function play(i){cancelAnimationFrame(playing);let key=simKey,el=$('kr'+i),a=+el.min,b=+el.max,p=(termSims[key]||sims[key]).p[i],t0
-let step=t=>{t0??=t;if(simKey!==key||!el.isConnected)return;let k=Math.min(1,(t-t0)/3500),x=a+(b-a)*k;x=p[5]?+(10**x).toPrecision(2):+(Math.round(x/p[3])*p[3]).toPrecision(6);x=Math.min(p[2],Math.max(p[1],x));simVals[key][i]=x;el.value=p[5]?Math.log10(x):x;$('kn'+i).value=x;runSim();if(k<1)playing=requestAnimationFrame(step)}
+// 讓一個變因從最小跑到最大，其他固定；經過關鍵值時停一下
+function play(i){cancelAnimationFrame(playing);lightUp(i);let key=simKey,el=$('kr'+i),p=simOf(key).p[i],a=+el.min,b=+el.max,stops=marksOf(i,simVals[key]).filter(m=>!m[2]).map(m=>m[0]).sort((x,y)=>x-y),k=0,last,wait=0
+let step=t=>{if(simKey!==key||!el.isConnected)return;let dt=last?t-last:0;last=t;if(wait>0){wait-=dt;return playing=requestAnimationFrame(step)}
+k=Math.min(1,k+dt/3500);let raw=a+(b-a)*k,x=tidy(p,p[5]?10**raw:raw);if(stops.length&&x>=stops[0]){x=stops.shift();wait=700}
+simVals[key][i]=x;el.value=toPos(p,x);$('kn'+i).value=x;runSim();if(k<1||wait>0)playing=requestAnimationFrame(step)}
 playing=requestAnimationFrame(step)}
 // 三欄寬度可拖曳，文字可縮放，設定留在這台裝置
 let sizes={};try{sizes=JSON.parse(localStorage.getItem('atlas-sizes'))||{}}catch{}
