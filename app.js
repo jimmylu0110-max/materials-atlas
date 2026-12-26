@@ -20,6 +20,8 @@ document.querySelectorAll('[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i))
 const cats=groups.flatMap(g=>g.slice(3)),root='材料科學',db=new Map(data.map(t=>[t[0],t])),terms=[...db.keys()],formulas=terms.filter(n=>db.get(n)[4])
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 // a/b 一律畫成上下分數，^(…) 畫成上標
+// 每條公式上方先寫要求什麼，再寫公式名稱
+const ask=(goal,name)=>'<div class="ask"><span>求</span><b>'+math(goal)+'</b>'+(name?'<em>'+esc(name)+'</em>':'')+'</div>'
 function math(src){
 const s=String(src),OPEN={'(':')','[':']'},STOP=/[\s，。、；：:,=+−×<>≈≤≥∝·|（）⇌-]/;let i=0
 const join=p=>p.map(a=>a.h).join(''),bare=p=>p.length===1&&p[0].inner!==undefined?p[0].inner:join(p)
@@ -304,7 +306,7 @@ h='<div class="badge">大觀念</div><h1>'+n+'</h1><p class="idea">'+math(fields
 let [,en,d,e,f,,c]=t,rel=neighbors(n),s=route>=0?steps(route):[],k=s.indexOf(n)
 h='<div class="row"><button class="badge" '+action(c)+'>‹ '+c+'</button><button aria-label="收藏" class="'+(saved.includes(n)?'saved':'')+'" onclick="toggle(saved)"><i>'+icon('save')+'</i></button></div><h1>'+n+'</h1><small>'+esc(en)+'</small><p>'+math(d)+'</p>'
 if(k>=0)h+='<div class="box"><strong>'+routes[route][0]+'</strong><br>第 '+(k+1)+' 步，共 '+s.length+' 步　'+(k?chip(s[k-1]):'')+(s[k+1]?'<button class="primary" '+action(s[k+1])+'>下一步　'+s[k+1]+' →</button>':'<p>'+routes[route][2]+'</p><button onclick="go(\'\')">回到路線</button>')+'</div>'
-if(f)h+='<h3>公式與條件</h3><div class="box formula">'+math(f)+'</div>'
+if(f)h+='<h3>公式與條件</h3><div class="box formula">'+(goals[n]?ask(...goals[n].split('@')):'')+math(f)+'</div>'
 h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>'+(termSims[n]?'動手調調看':'放進「'+c+'」來看')+'</h3>'+simBox(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+sourceBox(c)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }
 panel.innerHTML=scaler('panel')+h+detailsFooter();panel.scrollTop=0;if($('simfig'))runSim()
@@ -343,7 +345,7 @@ else if(document.activeElement===q){if(e.key==='Enter'&&hits[selected])go(hits[s
 function catalog(title){
 let list={'已學會':done,'我的收藏':saved,'公式庫':formulas,'全部名詞':terms}[title]
 openBox(title+' · '+list.length,'<div class="row"><input type="search" placeholder="在清單中搜尋" id="filter"><select style="max-width:43%" id="sel" aria-label="主題"><option value="">全部觀念</option>'+cats.map(c=>'<option>'+c+'</option>').join('')+'</select></div><div id="items"></div>')
-function fill(){let c=$('sel').value;$('items').innerHTML=find($('filter').value,list.filter(n=>db.has(n)&&(!c||db.get(n)[6]===c))).map(n=>item(n,db.get(n)[title==='公式庫'?4:1])).join('')||'<p>'+(list.length?'找不到相符的項目。':title==='我的收藏'?'點名詞右上方的書籤，就能在這裡複習。':'讀完名詞後，點「標記為已學會」就會記錄在此裝置。')+'</p>'}
+function fill(){let c=$('sel').value;$('items').innerHTML=find($('filter').value,list.filter(n=>db.has(n)&&(!c||db.get(n)[6]===c))).map(n=>item(n,title==='公式庫'?'求 '+goals[n].replace(/@(.+)/,'（$1）').replace('@','')+'：'+db.get(n)[4]:db.get(n)[1])).join('')||'<p>'+(list.length?'找不到相符的項目。':title==='我的收藏'?'點名詞右上方的書籤，就能在這裡複習。':'讀完名詞後，點「標記為已學會」就會記錄在此裝置。')+'</p>'}
 $('filter').oninput=$('sel').onchange=fill;fill()}
 const shuffle=a=>{for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function quiz(){let topic=db.get(current)?.[6]||current,list=shuffle(within(topic)),opts=list.slice(0,4),key=opts[Math.floor(Math.random()*4)]
@@ -362,8 +364,8 @@ function simBox(n){simKey=termSims[n]?n:db.has(n)?db.get(n)[6]:n
 let S=simOf(simKey),v=simVals[simKey]??=S.p.map(p=>Array.isArray(p)?p[4]:p.d)
 return '<section class="sim"><div class="stick"><svg id="simfig" class="fig" viewBox="0 0 360 '+(S.h||222)+'" role="img" aria-label="'+esc(simKey)+'示意圖"></svg></div><div class="eq" id="simbox"><div id="simf"></div><div id="simeq"></div><p>'+math(eqs[simKey].w)+'</p></div><div class="knobs">'+S.p.map((p,i)=>{let tag=eqs[simKey].s[i]?'<span class="sym s'+i+'" id="sy'+i+'"></span>':'';return Array.isArray(p)?'<div class="knob k'+i+'" onfocusin="lightUp('+i+')" onpointerdown="lightUp('+i+')"><label for="kn'+i+'">'+tag+'<span>'+math(p[0])+'</span></label><input type="number" id="kn'+i+'" min="'+p[1]+'" max="'+p[2]+'" step="any" value="'+v[i]+'" oninput="turn('+i+',this)" onchange="turn('+i+',this,1)"><button class="play" aria-label="自動播放'+esc(p[0])+'的變化" onclick="play('+i+')">▶</button><div class="track"><div class="marks" id="km'+i+'"></div><input type="range" id="kr'+i+'" aria-label="'+esc(p[0])+'" min="'+toPos(p,p[1])+'" max="'+toPos(p,p[2])+'" step="any" value="'+toPos(p,v[i])+'" oninput="turn('+i+',this)" onkeydown="nudge('+i+',event)"></div><small>'+p[1]+'</small><small>'+p[2]+'</small></div>':'<div class="pickone"><b>'+tag+p.l+'</b><div>'+p.o.map((o,j)=>'<button aria-pressed="'+(v[i]===j)+'" onclick="choose('+i+','+j+')">'+o+'</button>').join('')+'</div></div>'}).join('')+'</div><div id="simout" aria-live="polite"></div><button class="link" onclick="resetSim()">恢復預設值</button><h3>圖怎麼看</h3><ol>'+S.read.map(t=>'<li>'+math(t)+'</li>').join('')+'</ol></section>'}
 const lightUp=i=>{$('simbox').dataset.on=i}
-function runSim(){let S=simOf(simKey),v=simVals[simKey],e=eqs[simKey],r=S.f(v),lines=l=>l.map(t=>'<div>'+math(t)+'</div>').join('')
-$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simf').innerHTML=lines(call(e.f,v));$('simeq').innerHTML=lines(e.v(v,r))
+function runSim(){let S=simOf(simKey),v=simVals[simKey],e=eqs[simKey],r=S.f(v),lines=l=>l.map(t=>{let p=t.split('@');return p.length>1?'<div class="fx">'+ask(p[0],p[1])+'<div>'+math(p[2])+'</div></div>':'<div class="tip">'+math(t)+'</div>'}).join('')
+$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simf').innerHTML=lines(call(e.f,v));$('simeq').innerHTML='<div class="now">代入目前的數字</div>'+lines(e.v(v,r))
 S.p.forEach((p,i)=>{if($('sy'+i))$('sy'+i).innerHTML=badge(i,v);if(!Array.isArray(p))return
 $('kr'+i).style.setProperty('--f',share(p,v[i]));let ends=[-1,-1,-1],rows=0
 $('km'+i).innerHTML=marksOf(i,v).sort((a,b)=>a[0]-b[0]).map(([x,t,ref])=>{let f=share(p,x),w=t.length*.047+.02,a=f-w*f,k=ends.findIndex(q=>a>q);if(k<0)k=2;ends[k]=a+w;rows=Math.max(rows,k+1);return '<button tabindex="-1" class="'+(ref?'ref':'')+(Math.abs(x-v[i])<=Math.abs(x)*1e-6?' hit':'')+'" style="--f:'+f+';--r:'+k+'" title="'+t+'：'+x+'" onclick="setKnob('+i+','+x+')"><i></i><span>'+t+'</span></button>'}).join('')

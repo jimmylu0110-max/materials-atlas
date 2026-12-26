@@ -124,3 +124,8 @@ body,input,select,button{color:var(--ink)}html,body,header{background:var(--pape
 .stick{background:var(--paper)}.stick .fig{display:block}#panel{container-type:size}
 @container (min-height:330px){.stick{position:sticky;top:calc(var(--pt,26px)*-1);z-index:4;margin-top:12px;border-radius:12px 12px 0 0;box-shadow:0 8px 14px -10px #0007}.sim .stick .fig{margin:0;max-height:56cqh}.knob,.knob *{scroll-margin-top:56cqh}}
 @media(max-width:960px){#panel{--pt:4px}#side,.tall #side{height:var(--sh,52dvh)}}
+
+/* 公式上方：求什麼＋公式名稱 */
+.ask{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;font-size:14.5px;line-height:1.6}.ask>span{padding:0 7px;border-radius:5px;background:var(--blue);color:var(--paper);font-weight:700;font-size:13px}.ask em{font-style:normal;padding:0 9px;border:1px solid currentColor;border-radius:99px;font-size:13px;opacity:.9}
+.eq .ask{color:#dfe7f6}.eq .ask>span{background:#ffd98a;color:#0f1b33}.eq .ask em{color:#ffd98a;opacity:1}
+.fx{padding:7px 0}.fx+.fx{border-top:1px dashed #3a4a68}.eq .tip,.now{font-size:14.5px;color:#b9c6dc}.now{font-weight:700}#simeq .tip{font-size:15.5px;color:#dfe7f6}
