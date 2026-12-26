@@ -26,6 +26,7 @@ const join=p=>p.map(a=>a.h).join(''),bare=p=>p.length===1&&p[0].inner!==undefine
 const frac=(a,b)=>'<span class="frac"><span>'+bare(a)+'</span><span class="sr">除以</span><span>'+bare(b)+'</span></span>'
 function atom(){let c=s[i]
 if(c==='^'&&s[i+1]==='('){i+=2;let h=seq(')');i++;return {h:'<sup>'+h+'</sup>'}}
+if(c==='_'&&s[i+1]==='('){i+=2;let h=seq(')');i++;return {h:'<sub>'+h+'</sub>'}}
 if(OPEN[c]){i++;let e=OPEN[c],inner=seq(e);i++;return {h:c+inner+e,inner}}
 i++;return {h:esc(c)}}
 function product(){let p=[];while(i<s.length&&!STOP.test(s[i])&&!')]/'.includes(s[i]))p.push(atom());return p}
@@ -36,8 +37,8 @@ else if(STOP.test(c)||c===')'||c===']'){out+=join(p)+esc(c);p=[];i++}
 else p.push(atom())}
 return out+join(p)}
 return seq(null)}
-const group=n=>groups.find(g=>g.includes(db.get(n)?.[6]||n)),color=n=>group(n)?.[2]||'#3465e5',id=n=>[root,...groups.map(g=>g[0]),...cats,...terms].indexOf(n)
-const atlasNodeNames=[root,...groups.map(g=>g[0]),...cats,...terms]
+const group=n=>groups.find(g=>g.includes(db.get(n)?.[6]||n)),color=n=>group(n)?.[2]||'#3465e5',id=n=>[root,...groups.map(g=>g[0]),...cats,...terms,...app.keys()].indexOf(n)
+const atlasNodeNames=[root,...groups.map(g=>g[0]),...cats,...terms,...app.keys()]
 const action=n=>'onclick="go(atlasNodeNames['+id(n)+'])"'
 function item(n,sub='',num=''){return '<button class="item" '+action(n)+'>'+(num?'<i>'+num+'</i>':'<i class="dot" style="--c:'+color(n)+'"></i>')+'<span>'+esc(n)+'<small>'+math(sub)+'</small></span><em>›</em></button>'}
 function chip(n){return '<button class="chip" '+action(n)+'>'+esc(n)+'</button>'}
@@ -58,10 +59,19 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
 function transform(glide){scene.style.transition=glide&&!calm?'transform .38s cubic-bezier(.3,.7,.3,1)':'none';scene.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';$('percent').textContent=Math.round(scale*100)+'%'}
 const box=list=>[Math.min(...list.map(n=>n.l)),Math.max(...list.map(n=>n.l+n.w)),Math.min(...list.map(n=>n.y-n.h/2)),Math.max(...list.map(n=>n.y+n.h/2))]
 const edge={top:58,bottom:74,side:14}
-function fit(glide=true){let [l,r,t,b]=box(nodes),w=view.clientWidth-2*edge.side,h=view.clientHeight-edge.top-edge.bottom
+function followLinks(){let me=focus(),near=new Set([me]);if(!me)return fit()
+if(app.has(me))app.get(me)[2].forEach(s=>near.add(s[0]));else{links.forEach(l=>{if(l[0]===me)near.add(l[1]);if(l[1]===me)near.add(l[0])});apps.forEach(a=>{if(a[2].some(s=>s[0]===me))near.add(a[0])})}
+let W=view.clientWidth-2*edge.side,H=view.clientHeight-edge.top-edge.bottom,[l,r,t,b]=box(nodes.filter(n=>near.has(n.name))),m=nodes.find(n=>n.name===me),low=innerWidth<680?.62:.45
+b+=22;scale=Math.max(low,Math.min(1.1,W/(r-l),H/(b-t)));let cx=(l+r)/2,cy=(t+b)/2
+if((r-l)*scale>W)cx=Math.min(r-W/2/scale,Math.max(l+W/2/scale,m.l+m.w/2));if((b-t)*scale>H)cy=Math.min(b-H/2/scale,Math.max(t+H/2/scale,m.y))
+x=-cx*scale;y=(edge.top-edge.bottom)/2-cy*scale;transform(true)}
+function fit(glide=true){let [l,r,t,b]=box(nodes)
+if(mode==='link'){t=nodes.top;if(innerWidth<680){scale=.62;x=-view.clientWidth/2+14-l*scale;y=-view.clientHeight/2+edge.top-t*scale;return transform(glide)}}
+let w=view.clientWidth-2*edge.side,h=view.clientHeight-edge.top-edge.bottom
 scale=Math.max(.3,Math.min(1.15,w/(r-l),h/(b-t)));x=-(l+r)/2*scale;y=(edge.top-edge.bottom)/2-(t+b)/2*scale;transform(glide)}
 // 只移動到剛好看得到新長出來的那一欄，其他節點都留在原位
-function follow(){let me=nodes.find(n=>n.key===path.join('>')),kids=nodes.filter(n=>n.parent===me);if(!me)return fit()
+function follow(){if(mode==='link')return followLinks()
+let me=nodes.find(n=>n.key===path.join('>')),kids=nodes.filter(n=>n.parent===me);if(!me)return fit()
 let W=view.clientWidth,H=view.clientHeight,[l,r,t,b]=box([me,...kids]),w=W-2*edge.side,h=H-edge.top-edge.bottom
 scale=Math.max(Math.min(scale,w/(r-l),1.25),Math.min(.85,w/(r-l)))
 let slide=(v,lo,hi,a,z)=>{if(hi*scale+v>z)v=z-hi*scale;if(lo*scale+v<a)v=a-lo*scale;return v}
@@ -171,7 +181,35 @@ let node={name,trail,c:kind==='more'?parent.c:color(name),key:trail.join('>'),pa
 const tip=(n,side)=>side<0?n.l:n.l+n.w
 function sprout(from,side){let list=branch(from.name,from.trail),step=from.kind==='root'?66:from.kind==='group'?58:48,rim=side*Math.max(...nodes.filter(n=>n.trail.length===from.trail.length&&(n.side===side||!n.side)).map(n=>side*tip(n,side)))
 return list.map((v,i)=>{let n=place(v,[...from.trail,v],from,side,rim+side*54,from.y+(i-(list.length-1)/2)*step);n.rim=rim;return n})}
+let mode='link'
+const focus=()=>app.has(current)||cats.includes(current)?current:db.has(current)?db.get(current)[6]:null
+function setMode(m){mode=m;nodes=[];draw();m==='link'?(focus()?follow():fit()):path.length?follow():fit()}
+function crumbs(){$('crumb').innerHTML='<div class="seg" role="group" aria-label="地圖種類"><button aria-pressed="'+(mode==='link')+'" onclick="setMode(\'link\')">關聯圖</button><button aria-pressed="'+(mode==='tree')+'" onclick="setMode(\'tree\')">分類圖</button></div>'+(path.length||app.has(current)?'<button onclick="home()">'+(mode==='link'?'看全部':'收合全部')+'</button>':'')+(course?'<span class="flag">正在標示：<b>'+esc(course.n)+'</b><button aria-label="取消課程標示" onclick="pick(-1)">×</button></span>':'')}
+// 關聯圖：道理 → 製程 → 結構 → 性質 → 應用，節點固定，點選後只改變連線與說明
+function drawLinks(){
+let me=focus(),cols=[...columns.map(c=>c[2]),apps.map(a=>a[0])],rows=Math.max(...cols.map(c=>c.length)),step=66,x0=0;nodes=[]
+let heads=''
+cols.forEach((list,i)=>{pen.font='700 15.5px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'
+let made=list.map((n,j)=>{let isApp=i===4,num=course&&!isApp?taught(termsOf(n)):0,w=Math.ceil(pen.measureText(n).width)+32+(num?22+String(num).length*8:0),v={name:n,trail:[n],key:n,parent:null,side:1,kind:isApp?'app':'topic',c:isApp?'#7a4700':color(n),num,w,h:38,y:(j-(list.length-1)/2)*step,l:x0,col:i};nodes.push(v);return v}),W=Math.max(...made.map(v=>v.w),112)
+made.forEach(v=>v.w=W)
+let t=i<4?columns[i]:['應用','用在什麼地方']
+heads+='<div class="colhead" style="left:'+x0+'px;width:'+W+'px;top:'+(-(rows-1)/2*step-92)+'px"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>'+(i<4?'<div class="colarrow" style="left:'+(x0+W+15)+'px;top:'+(-(rows-1)/2*step-88)+'px">→</div>':'')
+x0+=W+58})
+nodes.top=-(rows-1)/2*step-96
+let at=new Map(nodes.map(n=>[n.name,n])),cap=new Map(),hot=[],cold=links.map(l=>[l[0],l[1]])
+apps.forEach(a=>cold.push([a[2].at(-1)[0],a[0]]))
+if(app.has(me)){let s=app.get(me)[2].map(v=>v[0]);s.forEach((n,i)=>{cap.set(n,'第 '+(i+1)+' 步');hot.push([n,s[i+1]||me])})}
+else if(me){links.forEach(l=>{if(l[1]===me){cap.set(l[0],l[2]);hot.push([l[0],me])}if(l[0]===me){cap.set(l[1],l[2]);hot.push([me,l[1]])}});apps.forEach(a=>{if(a[2].some(s=>s[0]===me)){cap.set(a[0],'用到它');hot.push([me,a[0]])}})}
+let curve=([a,b])=>{a=at.get(a);b=at.get(b);let ar=a.l+a.w,br=b.l+b.w
+if(a.col<b.col){let m=Math.max(29,(b.l-ar)/2);return 'M'+ar+' '+a.y+'C'+(ar+m)+' '+a.y+' '+(b.l-m-6)+' '+b.y+' '+(b.l-6)+' '+b.y}
+if(a.col===b.col){let k=26+Math.min(44,Math.abs(a.y-b.y)*.14);return 'M'+ar+' '+(a.y+6)+'C'+(ar+k)+' '+a.y+' '+(br+k)+' '+b.y+' '+(br+6)+' '+(b.y-4)}
+let m=(a.l-br)/2;return 'M'+a.l+' '+a.y+'C'+(a.l-m)+' '+a.y+' '+(br+m)+' '+b.y+' '+(br+6)+' '+b.y}
+let c=me?at.get(me).c:'#2350c0',tc='color-mix(in srgb,'+c+' var(--deep),white)'
+scene.innerHTML='<svg class="wires" width="1" height="1" fill="none"><defs><marker id="tipHot" markerWidth="9" markerHeight="9" refX="6" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" style="fill:'+tc+'"/></marker></defs>'+cold.map(e=>'<path d="'+curve(e)+'" style="stroke:var('+(me?'--faint':'--wire')+')" stroke-width="1.5"/>').join('')+hot.map(e=>'<path class="hot" d="'+curve(e)+'" style="stroke:'+tc+'" stroke-width="3.2" marker-end="url(#tipHot)"/>').join('')+'</svg>'+heads+nodes.map((n,i)=>{let on=!me||n.name===me||cap.has(n.name)
+return '<button class="node '+n.kind+' '+(n.kind==='app'?'':state(n.name))+(n.name===me?' now':'')+(on?'':' off')+'" data-k="'+i+'" style="--c:'+n.c+';left:'+n.l+'px;top:'+(n.y-n.h/2)+'px;width:'+n.w+'px;height:'+n.h+'px" onclick="tap('+i+')"><span>'+esc(n.name)+'</span>'+(n.num?'<b>'+n.num+'</b>':'')+'</button>'+(cap.has(n.name)?'<div class="cap" style="left:'+n.l+'px;width:'+(n.w+44)+'px;top:'+(n.y+n.h/2+1)+'px;color:'+tc+'">'+cap.get(n.name)+'</div>':'')}).join('')
+crumbs()}
 function draw(){
+if(mode==='link')return drawLinks()
 let small=view.clientWidth<680,shown=new Set(nodes.map(n=>n.key));nodes=[]
 let hub=place(root,[],null,0,0,0)
 if(small)sprout(hub,1)
@@ -188,12 +226,13 @@ if(d===path.length&&!open)break
 let kids=sprout(tail,tail.side);tail=kids.find(k=>k.name===path[d])}
 let onPath=n=>n.trail.length&&n.trail.every((v,i)=>path[i]===v)
 let wire=nodes.filter(n=>n.parent).map(n=>{let a=tip(n.parent,n.side),e=n.rim??a,b=n.side<0?n.l+n.w:n.l,m=(e+b)/2,hot=onPath(n)
-return '<path d="M'+a+' '+n.parent.y+'H'+e+'C'+m+' '+n.parent.y+' '+m+' '+n.y+' '+b+' '+n.y+'" stroke="'+(state(n.name)==='dim'&&!hot?'#c3ccda':n.c)+'" stroke-width="'+(hot?4:2.2)+'"/>'}).join('')
+return '<path d="M'+a+' '+n.parent.y+'H'+e+'C'+m+' '+n.parent.y+' '+m+' '+n.y+' '+b+' '+n.y+'" style="stroke:'+(state(n.name)==="dim"&&!hot?"var(--faint)":"color-mix(in srgb,"+n.c+" var(--deep),white)")+'" stroke-width="'+(hot?4:2.2)+'"/>'}).join('')
 scene.innerHTML='<svg class="wires" width="1" height="1" fill="none">'+wire+'</svg>'+nodes.map((n,i)=>{let isOpen=n.kind==='root'||onPath(n)&&(n.trail.length<path.length||open)
 return '<button class="node '+n.kind+' '+state(n.name)+(n.key&&n.key===path.join('>')?' now':'')+(shown.size&&!shown.has(n.key)?' new':'')+'" data-k="'+i+'" style="--c:'+n.c+';left:'+n.l+'px;top:'+(n.y-n.h/2)+'px;width:'+n.w+'px;height:'+n.h+'px" aria-expanded="'+isOpen+'" onclick="tap('+i+')">'+(n.kind==='group'?'<i>'+icon(group(n.name)[1])+'</i>':n.kind==='root'?'':n.kind==='more'?'':'<i class="dot"></i>')+'<span>'+esc(n.name)+'</span>'+(n.num?'<b>'+n.num+'</b>':'')+'</button>'}).join('')
-$('crumb').innerHTML=(path.length?'<button onclick="home()">'+icon('map')+'收合全部</button>':'')+(course?'<span class="flag">正在標示：<b>'+esc(course.n)+'</b><button aria-label="取消課程標示" onclick="pick(-1)">×</button></span>':'')
+crumbs()
 }
 function tap(i){let n=nodes[i]
+if(mode==='link'){if(n.name===focus())return home();go(n.name);scene.querySelector('[data-k="'+i+'"]')?.focus({preventScroll:true});return}
 if(n.kind==='root')return home()
 if(n.kind==='more'){unfolded.add(n.parent.name);path=n.parent.trail;open=true;return show(n.parent.name)}
 if(n.key===path.join('>'))open=!open;else{path=n.trail;open=true}
@@ -203,7 +242,7 @@ function home(){path=[];open=false;unfolded.clear();current=root;route=-1;rememb
 function remember(push){try{if(push&&decodeURIComponent(location.hash.slice(1))!==current)history.pushState({},'','#'+encodeURIComponent(current))}catch{}}
 let year=1
 function shelf(){
-$('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="關閉課程清單" onclick="drawer(false)">×</button></div><p class="hint">點年級看課程，點課程會在地圖上標出教過的部分。</p>'+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上學期','上、下學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+'</em></button>').join(''):''}).join('')+'</div>':'')).join('')
+$('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="關閉課程清單" onclick="drawer(false)">×</button></div><p class="hint">點課程，地圖會標出它教過的部分。後面的數字是圖譜裡屬於這門課的名詞數量。</p>'+scaler('courses')+''+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上學期','上、下學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+' 個名詞</em></button>').join(''):''}).join('')+'</div>':'')).join('')
 +'<div class="key"><p><i class="k lit"></i>講義有教</p><p><i class="k est"></i>依課程範圍推定</p><p><i class="k dim"></i>這門課沒教</p></div>'}
 function drawer(on){document.body.classList.toggle('drawer',on)}
 function pick(i){let c=allCourses[i];course=!c||c===course?null:c;drawer(false)
@@ -214,6 +253,14 @@ function courseCard(){
 let c=course,by=cats.map(k=>[k,within(k).filter(n=>mark(n)==='lit'),within(k).filter(n=>mark(n)==='est')]).filter(v=>v[1].length+v[2].length)
 panel.innerHTML='<div class="badge">'+c.y+' · '+c.s+'</div><h1>'+esc(c.n)+'</h1><p>圖譜裡有 '+(c.sure.length+c.est.length)+' 個名詞屬於這門課'+(c.est.length&&c.sure.length?'，其中 '+c.est.length+' 個是推定':'')+'。</p><div class="box">'+esc(c.note)+'</div>'+by.map(([k,a,b])=>'<h3><button '+action(k)+' style="color:'+color(k)+'">'+k+' ›</button></h3>'+a.map(chip).join('')+b.map(n=>chip(n).replace('class="chip"','class="chip est"')).join('')).join('')+'<button class="secondary" onclick="pick(-1)">取消標示</button>'
 panel.scrollTop=0}
+const chipText=(n,t)=>'<li><button class="chip" '+action(n)+'>'+n+'</button><span>'+math(t)+'</span></li>'
+function relation(n){let a=links.filter(l=>l[1]===n),b=links.filter(l=>l[0]===n),u=apps.filter(p=>p[2].some(s=>s[0]===n))
+return '<section class="rel">'+(a.length?'<h3>它從哪裡來</h3><ul class="in">'+a.map(l=>chipText(l[0],l[3])).join('')+'</ul>':'')+(b.length?'<h3>它影響什麼</h3><ul class="out">'+b.map(l=>chipText(l[1],l[3])).join('')+'</ul>':'')+(u.length?'<h3>用在哪裡</h3><ul class="use">'+u.map(p=>chipText(p[0],p[2].find(s=>s[0]===n)[1])).join('')+'</ul>':'')+'</section>'}
+function appCard(n){let [,t,s]=app.get(n);return '<div class="badge">應用</div><h1>'+n+'</h1><p class="idea">'+t+'</p><h3>背後用到的觀念，照順序看</h3><ol class="chain">'+s.map(([c,w])=>'<li><button class="chip" '+action(c)+'>'+c+'</button><p>'+w+'</p></li>').join('')+'</ol>'}
+// 私人版會另外載入 shots，公開版只有頁碼和摘要
+function sourceBox(n){let l=lectures[n]||[],has=k=>typeof shots!=='undefined'&&shots.includes(k)
+return '<h3>講義出處</h3>'+(l.length?l.map(([f,p,t,k])=>'<div class="src"><b>'+f+'　第 '+p+' 頁</b><p>'+math(t)+'</p>'+k.split(' ').filter(has).map(i=>'<button onclick="shot(\''+i+'\',\''+f+'\')"><img loading="lazy" src="shots/'+i+'.jpg" alt="'+f+' 頁面截圖"></button>').join('')+'</div>').join(''):'<p class="muted">目前找到的講義沒有這個主題，內容依一般材料科學教科書整理。</p>')}
+function shot(i,f){openBox(f,'<img class="big" src="shots/'+i+'.jpg" alt="'+f+'">')}
 function taughtIn(n){let l=allCourses.filter(c=>c.sure.includes(n)||c.est.includes(n));return l.length?'<h3>哪些課教過</h3>'+l.map(c=>'<button class="chip'+(c.sure.includes(n)?'':' est')+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.y+' '+c.n+'</button>').join(''):''}
 const routes=[
 ['為什麼金屬越敲越硬？','晶體 晶胞 面心立方 差排 滑移 塑性變形 加工硬化 降伏強度','敲打使差排增殖，差排彼此阻礙，繼續變形就需要更大的應力。'],
@@ -231,11 +278,13 @@ function detailsFooter(){return '<div class="foot"><button onclick="sources()">�
 function detail(){
 let n=current,t=db.get(n),g=group(n),h=''
 if(n===root){
-h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>一句話串起來</strong><br>製程改變結構，結構決定性質，性質決定用途。先看懂 '+cats.length+' 個核心觀念，名詞自然有地方放。</div><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
+h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>這張圖怎麼用</strong><br>由左往右讀：道理 → 製程 → 結構 → 性質 → 應用。點任何一格，就會標出它<b>從哪裡來</b>、<b>影響什麼</b>、<b>用在哪裡</b>。右邊的圖可以拉桿調整。</div><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>從生活裡的東西開始</h3>'+apps.map(([a,b])=>item(a,b)).join('')+'<h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
+}else if(app.has(n)){
+h=appCard(n)
 }else if(cats.includes(n)){
-let v=concept.get(n),core=v.core,rest=extra(n),fx=core.filter(k=>db.get(k)[4]).slice(0,3)
+let v=concept.get(n),core=v.core,rest=extra(n)
 let fold=k=>'<details class="'+mark(k)+'"><summary>'+esc(k)+'<small>'+esc(db.get(k)[1])+'</small></summary><p>'+math(db.get(k)[2])+'</p><button class="link" '+action(k)+'>看完整說明 ›</button></details>'
-h='<button class="badge" '+action(g[0])+'>'+g[0]+'</button><h1>'+n+'</h1><p class="idea">'+math(v.idea)+'</p>'+figure(n)+'<div class="box eg"><strong>舉例</strong><br>'+math(v.eg)+'</div>'+(fx.length?'<h3>關鍵公式</h3>'+fx.map(k=>'<div class="box formula"><strong>'+esc(k)+'</strong><br>'+math(db.get(k)[4])+'</div>').join(''):'')+'<h3>必懂 '+core.length+' 個</h3>'+core.map(fold).join('')+(rest.length?'<details class="rest"'+(course&&taught(rest)?' open':'')+'><summary>其他 '+rest.length+' 個，看得懂就好</summary>'+rest.map(fold).join('')+'</details>':'')+'<button class="secondary" onclick="quiz()">練習這個觀念</button>'
+h='<button class="badge" '+action(g[0])+'>'+g[0]+'</button><h1>'+n+'</h1><p class="idea">'+math(v.idea)+'</p>'+simBox(n)+relation(n)+'<h3>一段話串起來</h3><p>'+stories[n].replace(/\{(.+?)\}/g,(_,k)=>'<button class="inline" '+action(k)+'>'+k+'</button>')+'</p><div class="box eg"><strong>舉例</strong><br>'+math(v.eg)+'</div>'+sourceBox(n)+'<details class="rest"'+(course&&taught(within(n))?' open':'')+'><summary>名詞解釋（'+within(n).length+' 個，需要時再查）</summary>'+core.map(fold).join('')+rest.map(fold).join('')+'</details><button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }else if(!t){
 h='<div class="badge">大觀念</div><h1>'+n+'</h1><p class="idea">'+math(fields.find(f=>f[0]===n)[3])+'</p>'+g.slice(3).map(v=>item(v,concept.get(v).idea)).join('')
 }else{
@@ -243,11 +292,12 @@ let [,en,d,e,f,,c]=t,rel=neighbors(n),s=route>=0?steps(route):[],k=s.indexOf(n)
 h='<div class="row"><button class="badge" '+action(c)+'>‹ '+c+'</button><button aria-label="收藏" class="'+(saved.includes(n)?'saved':'')+'" onclick="toggle(saved)"><i>'+icon('save')+'</i></button></div><h1>'+n+'</h1><small>'+esc(en)+'</small><p>'+math(d)+'</p>'
 if(k>=0)h+='<div class="box"><strong>'+routes[route][0]+'</strong><br>第 '+(k+1)+' 步，共 '+s.length+' 步　'+(k?chip(s[k-1]):'')+(s[k+1]?'<button class="primary" '+action(s[k+1])+'>下一步　'+s[k+1]+' →</button>':'<p>'+routes[route][2]+'</p><button onclick="go(\'\')">回到路線</button>')+'</div>'
 if(f)h+='<h3>公式與條件</h3><div class="box formula">'+math(f)+'</div>'
-h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>放進「'+c+'」來看</h3>'+figure(c)+calculator(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
+h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>'+(termSims[n]?'動手調調看':'放進「'+c+'」來看')+'</h3>'+simBox(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+sourceBox(c)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }
-panel.innerHTML=h+detailsFooter();panel.scrollTop=0;if($('answer'))compute()
+panel.innerHTML=scaler('panel')+h+detailsFooter();panel.scrollTop=0;if($('simfig'))runSim()
 }
 function go(n,push=true){
+if(app.has(n)){modal.close();res.hidden=true;q.value='';q.blur();if(mode==='tree')mode='link';path=[];open=false;current=n;remember(push);draw();follow();detail();return}
 if(!atlasNodeNames.includes(n))n=root
 modal.close();res.hidden=true;q.value='';q.blur()
 if(n===root){path=[];open=false;route=-1;current=root;remember(push);draw();fit(push);detail();return}
@@ -265,10 +315,10 @@ function find(value,list=terms){let v=norm(value);if(!v)return list
 return list.map(n=>{let a=lookup.get(n);return [n,a[0]===v?-2:db.get(n)[1].toLowerCase().split(/[^a-z0-9]+/).includes(v)?-1:a[1].split('/').includes(v)?-1:a.findIndex(z=>z.includes(v))===-1?9:a.findIndex(z=>z.includes(v))]}).filter(p=>p[1]<9).sort((a,b)=>a[1]-b[1]).map(p=>p[0])}
 let hits=[],selected=0
 function search(){
-hits=find(q.value);selected=0;res.hidden=false
+let big=[...cats,...app.keys()].filter(n=>q.value&&norm(n+(app.get(n)?.[1]||concept.get(n)?.idea)).includes(norm(q.value)));hits=[...big,...find(q.value)];selected=0;res.hidden=false
 res.innerHTML=(!q.value?'<small>常用概念</small>':'<small>'+hits.length+' 筆結果</small>')+'<div id="choices"></div>'
 if(!q.value)hits=['晶胞','布拉格定律','共析反應','費米能階','玻璃轉移溫度'].filter(n=>db.has(n))
-$('choices').innerHTML=hits.map(n=>item(n,db.get(n)[1])).join('')||'<p>換個關鍵字或英文縮寫試試。</p>'
+$('choices').innerHTML=hits.map(n=>item(n,db.get(n)?.[1]||(app.has(n)?'應用：'+app.get(n)[1]:'核心觀念：'+concept.get(n).idea))).join('')||'<p>換個關鍵字或英文縮寫試試。</p>'
 highlight()}
 function highlight(){let a=$('choices').children;for(let i=0;i<a.length;i++)a[i].classList.toggle('focus',i===selected);if(hits.length)a[selected]?.scrollIntoView({block:'nearest'})}
 q.oninput=q.onfocus=search
@@ -287,28 +337,47 @@ function quiz(){let topic=db.get(current)?.[6]||current,list=shuffle(within(topi
 openBox('觀念自測 · '+topic,'<p>'+math(db.get(key)[2])+'</p><h3>這是哪個概念？</h3><div id="opts">'+opts.map(n=>'<button class="item">'+n+'</button>').join('')+'</div><div id="feedback"></div>')
 for(let b of $('opts').children)b.onclick=()=>{for(let a of $('opts').children)a.disabled=true;$('feedback').innerHTML='<p><b>'+(b.textContent===key?'答對了！':'再想想，答案是')+key+'</b><br>'+math(db.get(key)[3])+'</p>'+chip(key)+'<button class="primary" onclick="quiz()">再練一題</button>'}}
 const fmt=v=>Number(v.toPrecision(5))
-const calc={
-'布拉格定律':[['波長 λ (nm)','儀器角 2θ (°)'],[.154,60],(l,a)=>l>0&&a>0&&a<180?'一階 d = '+fmt(l/(2*Math.sin(a*Math.PI/360)))+' nm':'波長須為正，2θ 介於 0° 與 180° 之間'],
-'槓桿法則':[['左端 Cα (wt%)','總成分 C₀ (wt%)','右端 Cβ (wt%)'],[20,40,70],(a,b,c)=>a>=0&&a<=b&&b<=c&&c<=100&&c>a?'α 相 '+fmt(100*(c-b)/(c-a))+'%，β 相 '+fmt(100*(b-a)/(c-a))+'%':'成分須在 0～100 之間，左端小於右端，總成分位於兩端之間'],
-'工程應力':[['拉力 (N)','原截面積 (mm²)'],[1000,10],(f,a)=>a>0&&f>=0?'σ = '+fmt(f/a)+' MPa':'請輸入正面積與非負拉力'],
-'內建電位':[['Nₐ (cm⁻³)','Nᴅ (cm⁻³)','nᵢ (cm⁻³)'],[1e16,1e16,1e10],(a,b,i)=>i>0&&a>i&&b>i?'300 K 下 Vbi ≈ '+fmt(.025852*Math.log(a*b/i**2))+' V':'請使用正濃度，兩側摻雜均須遠大於本質濃度'],
-'晶面間距':[['立方晶格常數 (nm)','h','k','l'],[.4,2,0,0],(a,...u)=>a>0&&u.every(Number.isInteger)&&Math.hypot(...u)>0?'d = '+fmt(a/Math.hypot(...u))+' nm':'晶格常數須為正，指數須為整數且不可全為零'],
-'謝樂公式':[['波長 (nm)','2θ (°)','校正峰寬 (rad)'],[.154,60,.004],(l,a,b)=>l>0&&a>0&&a<180&&b>0?'K = 0.9 時 D ≈ '+fmt(.9*l/(b*Math.cos(a*Math.PI/360)))+' nm':'請確認正波長、正峰寬與 0 至 180° 間的角度'],
-'熱重分析':[['原重 (mg)','剩餘 (mg)'],[10,7],(a,b)=>a>0&&b>=0?'失重率 '+fmt((a-b)/a*100)+'%':'請檢查質量'],
-'虎克定律':[['楊氏模數 (GPa)','微小拉伸應變 (%)'],[200,.05],(a,b)=>a>0&&b>=0?'線彈性範圍內 σ = '+fmt(a*b*10)+' MPa':'請檢查模數及應變'],
-'熱膨脹係數':[['原長 (m)','αₗ (10⁻⁶ °C⁻¹)','溫差 (°C)'],[10,12,40],(l,a,t)=>l>0?'長度變化 ΔL = '+fmt(l*a*t/1000)+' mm':'原長須為正'],
-'熱應力':[['楊氏模數 (GPa)','αₗ (10⁻⁶ °C⁻¹)','升溫 (°C，降溫填負值)'],[200,12,40],(e,a,t)=>e>0&&a>0?'完全受限時約 '+fmt(Math.abs(e*a*t/1000))+' MPa'+(t>0?' 壓應力':t<0?' 拉應力':''):'模數與膨脹係數須為正'],
-'光子':[['真空波長 (nm)'],[550],l=>l>0?'E = '+fmt(1239.84/l)+' eV':'波長須為正'],
-'司乃耳定律':[['n₁（入射側）','n₂（折射側）','入射角 (°)'],[1,1.33,45],(a,b,t)=>{if(!(a>=1&&b>=1&&t>=0&&t<90))return '折射率須 ≥ 1，角度介於 0° 與 90°';let k=a*Math.sin(t*Math.PI/180)/b;return k>1?'超過臨界角，發生全反射':'折射角 = '+fmt(Math.asin(k)*180/Math.PI)+'°'}],
-'全反射':[['n₁（高折射率側）','n₂（低折射率側）'],[1.33,1],(a,b)=>a>b&&b>=1?'臨界角 = '+fmt(Math.asin(b/a)*180/Math.PI)+'°':'須 n₁ > n₂ ≥ 1 才有全反射'],
-'反射率':[['n₁','n₂'],[1,1.5],(a,b)=>a>=1&&b>=1?'垂直入射 R = '+fmt(100*((b-a)/(b+a))**2)+'%':'折射率須 ≥ 1'],
-'光吸收':[['吸收係數 β (mm⁻¹)','厚度 (mm)'],[.5,2],(b,x)=>b>=0&&x>=0?'剩餘強度 I/I₀ = '+fmt(100*Math.exp(-b*x))+'%（未計反射）':'數值不可為負']}
-function calculator(n){if(!calc[n])return ''
-let [labels,values]=calc[n];return '<h3>改個數字試試</h3><div class="box" id="calc">'+labels.map((v,i)=>'<label>'+math(v)+'<input type="number" step="any" value="'+values[i]+'" oninput="compute()"></label>').join('')+'<output id="answer"></output></div>'}
-function compute(){let v=[...$('calc').querySelectorAll('input')].map(i=>i.valueAsNumber),s=v.every(Number.isFinite)?calc[current][2](...v):'';$('answer').innerHTML=!s||/NaN|Infinity/.test(s)?'請輸入有效數字':math(s)}
+const simVals={}
+let simKey='',playing=0
+function simBox(n){simKey=termSims[n]?n:db.has(n)?db.get(n)[6]:n
+let S=termSims[simKey]||sims[simKey],v=simVals[simKey]??=S.p.map(p=>Array.isArray(p)?p[4]:p.d)
+return '<section class="sim"><svg id="simfig" class="fig" viewBox="0 0 360 222" role="img" aria-label="'+esc(simKey)+'示意圖"></svg><div class="eq"><div>'+math(eqs[simKey][0])+'</div><div id="simeq"></div></div><div class="knobs">'+S.p.map((p,i)=>Array.isArray(p)?'<div class="knob"><label for="kn'+i+'">'+math(p[0])+'</label><input type="number" id="kn'+i+'" min="'+p[1]+'" max="'+p[2]+'" step="any" value="'+v[i]+'" oninput="turn('+i+',this)" onchange="turn('+i+',this,1)"><button class="play" aria-label="自動播放'+esc(p[0])+'的變化" onclick="play('+i+')">▶</button><input type="range" id="kr'+i+'" aria-label="'+esc(p[0])+'" '+(p[5]?'min="'+Math.log10(p[1])+'" max="'+Math.log10(p[2])+'" step="0.01" value="'+Math.log10(v[i])+'"':'min="'+p[1]+'" max="'+p[2]+'" step="'+p[3]+'" value="'+v[i]+'"')+' oninput="turn('+i+',this)"><small>'+p[1]+'</small><small>'+p[2]+'</small></div>':'<div class="pickone"><b>'+p.l+'</b><div>'+p.o.map((o,j)=>'<button aria-pressed="'+(v[i]===j)+'" onclick="choose('+i+','+j+')">'+o+'</button>').join('')+'</div></div>').join('')+'</div><div id="simout" aria-live="polite"></div><button class="link" onclick="resetSim()">恢復預設值</button><h3>圖怎麼看</h3><ol>'+S.read.map(t=>'<li>'+math(t)+'</li>').join('')+'</ol></section>'}
+function runSim(){let S=termSims[simKey]||sims[simKey],v=simVals[simKey],r=S.f(v);$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simeq').innerHTML=math(eqs[simKey][1](v,r))}
+function turn(i,el,done){let S=termSims[simKey]||sims[simKey],p=S.p[i],x=el.valueAsNumber;if(el.type==='range'){cancelAnimationFrame(playing);if(p[5])x=+(10**x).toPrecision(2)}
+if(!Number.isFinite(x)){if(done)el.value=simVals[simKey][i];return}
+x=Math.min(p[2],Math.max(p[1],x));if(Number.isInteger(p[3])&&el.type!=='range'&&p[3]===1&&p[2]<=3)x=Math.round(x);simVals[simKey][i]=x
+if(el.type==='range')$('kn'+i).value=x;else{$('kr'+i).value=p[5]?Math.log10(x):x;if(done)el.value=x}
+runSim()}
+function choose(i,j){simVals[simKey][i]=j;let b=panel.querySelectorAll('.pickone')[(termSims[simKey]||sims[simKey]).p.slice(0,i).filter(p=>!Array.isArray(p)).length];b.querySelectorAll('button').forEach((e,k)=>e.setAttribute('aria-pressed',k===j));runSim()}
+function resetSim(){cancelAnimationFrame(playing);delete simVals[simKey];let t=panel.scrollTop;detail();panel.scrollTop=t}
+// 讓一個變因從最小跑到最大，其他固定，看圖怎麼變
+function play(i){cancelAnimationFrame(playing);let key=simKey,el=$('kr'+i),a=+el.min,b=+el.max,p=(termSims[key]||sims[key]).p[i],t0
+let step=t=>{t0??=t;if(simKey!==key||!el.isConnected)return;let k=Math.min(1,(t-t0)/3500),x=a+(b-a)*k;x=p[5]?+(10**x).toPrecision(2):+(Math.round(x/p[3])*p[3]).toPrecision(6);x=Math.min(p[2],Math.max(p[1],x));simVals[key][i]=x;el.value=p[5]?Math.log10(x):x;$('kn'+i).value=x;runSim();if(k<1)playing=requestAnimationFrame(step)}
+playing=requestAnimationFrame(step)}
+// 三欄寬度可拖曳，文字可縮放，設定留在這台裝置
+let sizes={};try{sizes=JSON.parse(localStorage.getItem('atlas-sizes'))||{}}catch{}
+const keep=()=>{try{localStorage.setItem('atlas-sizes',JSON.stringify(sizes))}catch{}}
+function applySizes(){let r=document.documentElement.style;for(let [k,v] of Object.entries({lw:sizes.lw,rw:sizes.rw,sh:sizes.sh}))v?r.setProperty('--'+k,v+'px'):r.removeProperty('--'+k)
+for(let id of ['courses','panel']){let z=sizes[id]||100;$(id).style.setProperty('--z',z/100);let o=$('pct-'+id);if(o)o.textContent=z+'%'}}
+function scaler(id){return '<div class="scaler"><span>文字大小</span><button aria-label="縮小" onclick="rescale(\''+id+'\',-10)">−</button><b id="pct-'+id+'">'+(sizes[id]||100)+'%</b><button aria-label="放大" onclick="rescale(\''+id+'\',10)">＋</button></div>'}
+function rescale(id,d){sizes[id]=Math.min(160,Math.max(70,(sizes[id]||100)+d));keep();applySizes()}
+for(let [id,k,sign,lo,hi] of [['dragL','lw',1,170,460],['dragR','rw',-1,300,900]]){let el=$(id),from,set=v=>{sizes[k]=Math.round(Math.min(hi,innerWidth*.6,Math.max(lo,v)));applySizes()},now=()=>$(k==='lw'?'courses':'side').getBoundingClientRect().width
+el.onpointerdown=e=>{from=[e.clientX,now()];el.setPointerCapture(e.pointerId);e.preventDefault()}
+el.onpointermove=e=>{if(from)set(from[1]+sign*(e.clientX-from[0]))}
+el.onpointerup=el.onpointercancel=()=>{from=null;keep()}
+el.ondblclick=()=>{delete sizes[k];keep();applySizes()}
+el.onkeydown=e=>{let d={ArrowLeft:-20,ArrowRight:20}[e.key];if(d){e.preventDefault();set(now()+sign*d);keep()}}}
+{let g=$('grip'),from,moved;g.onpointerdown=e=>{from=[e.clientY,$('side').getBoundingClientRect().height];moved=false;g.setPointerCapture(e.pointerId)}
+g.onpointermove=e=>{if(!from)return;let d=from[0]-e.clientY;if(Math.abs(d)>5)moved=true;if(moved){sizes.sh=Math.round(Math.min(innerHeight*.8,Math.max(90,from[1]+d)));applySizes()}}
+g.onpointerup=g.onpointercancel=()=>{from=null;keep()}
+g.onclick=()=>{if(!moved){sizes.sh=$('side').getBoundingClientRect().height<innerHeight*.55?Math.round(innerHeight*.7):Math.round(innerHeight*.4);keep();applySizes()}}}
+// 亮度四檔，和產業星圖同一套：按一下換下一檔，選擇會記住
+const levels=[1,2,4,5],levelNames=['最暗','暗','柔亮','最亮']
+function dimmer(step=0){let d=document.documentElement.dataset,i=(levels.indexOf(+d.level)+step+4)%4;d.level=levels[i];if(step)try{localStorage.setItem('atlas-theme-level',levels[i])}catch{}
+$('bright').innerHTML='<span>亮度 '+(i+1)+'/4</span><i aria-hidden="true">'+levels.map((_,j)=>'<b class="'+(j<=i?'on':'')+'"></b>').join('')+'</i>';$('bright').title='目前：'+levelNames[i]+'；按下切換下一檔';$('bright').setAttribute('aria-label','畫面亮度 '+(i+1)+'/4，'+levelNames[i]+'。按下切換下一檔')}
 function restore(){let n;try{n=decodeURIComponent(location.hash.slice(1))}catch{}go(n,false)}
 let seenWidth=0
-const relayout=()=>{draw();path.length?follow():fit(false)}
-window.onpopstate=restore;shelf();restore()
+const relayout=()=>{draw();path.length||app.has(current)?follow():fit(false)}
+window.onpopstate=restore;shelf();restore();applySizes();dimmer()
 new ResizeObserver(()=>{let k=view.clientWidth+'x'+view.clientHeight;if(k!==seenWidth){seenWidth=k;relayout()}}).observe(view)
 document.fonts?.ready.then(relayout)
