@@ -85,3 +85,17 @@ body,input,select,button{color:var(--ink)}html,body,header{background:var(--pape
 .fig text:not([fill="#fff"],[fill="white"]){paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
 :root[data-level="4"] .fig text:not([fill="#fff"],[fill="white"]){stroke:#e7ebee}
 .thin{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.thin i{width:12px;height:12px;border-radius:3px;margin-right:5px}.thin b,.split b{margin-right:4px}sub{font-size:.72em;line-height:0}
+
+/* 左上角的課程按鈕：任何寬度都在 */
+#shelfBtn u{text-decoration:none}.lead{display:flex;align-items:center;gap:16px;min-width:0}
+#shelfBtn{display:inline-flex;gap:7px;padding:9px 13px;border:1.5px solid var(--blue);border-radius:10px;background:var(--paper);color:var(--blue);font-size:15px;font-weight:700;white-space:nowrap}#shelfBtn[aria-expanded=true]{background:#1d4fd0;border-color:#1d4fd0;color:#fff}
+#courses .close{display:block;font-size:24px;line-height:1;padding:4px 10px}
+@media(min-width:1101px){.noshelf main{grid-template-columns:minmax(0,1fr) 8px var(--rw,clamp(380px,34vw,620px))}.noshelf #courses,.noshelf #dragL{display:none}}
+@media(max-width:680px){.lead{gap:9px}#shelfBtn{padding:6px 9px;font-size:14px}#shelfBtn u{display:none}}
+
+/* 頁首文字不折行，空間不夠時先縮搜尋框、再收次要文字 */
+.brand,nav button{white-space:nowrap;flex:none}.brand svg{flex:none}header .search{min-width:0;flex:0 1 530px}nav,.lead{flex:none}
+@media(min-width:681px) and (max-width:1100px){header{gap:14px}nav{gap:14px}nav kbd,.search kbd{display:none}nav button:not(#bright) i{display:none}#bright span{display:none}}
+@media(min-width:681px) and (max-width:800px){#shelfBtn u{display:none}}
+@media(max-width:380px){.brand svg{display:none}.brand{font-size:17px}nav{gap:9px}}
+@media(max-width:345px){.brand{font-size:15px;letter-spacing:0}nav{gap:7px}nav button:not(#bright){font-size:13px}#shelfBtn{padding:6px 7px;gap:4px}.lead{gap:7px}}

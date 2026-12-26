@@ -247,9 +247,16 @@ function home(){path=[];open=false;unfolded.clear();current=root;route=-1;rememb
 function remember(push){try{if(push&&decodeURIComponent(location.hash.slice(1))!==current)history.pushState({},'','#'+encodeURIComponent(current))}catch{}}
 let year=1
 function shelf(){
-$('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="關閉課程清單" onclick="drawer(false)">×</button></div><p class="hint">點課程，地圖會標出它教過的部分。後面的數字是圖譜裡屬於這門課的名詞數量。</p>'+scaler('courses')+''+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上學期','上、下學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+' 個名詞</em></button>').join(''):''}).join('')+'</div>':'')).join('')
+$('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="收起課程清單" onclick="toggleShelf(false)">×</button></div><p class="hint">點課程，地圖會標出它教過的部分。後面的數字是圖譜裡屬於這門課的名詞數量。</p>'+scaler('courses')+''+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上學期','上、下學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+' 個名詞</em></button>').join(''):''}).join('')+'</div>':'')).join('')
 +'<div class="key"><p><i class="k lit"></i>講義有教</p><p><i class="k est"></i>依課程範圍推定</p><p><i class="k dim"></i>這門課沒教</p></div>'}
-function drawer(on){document.body.classList.toggle('drawer',on)}
+// 課程欄：寬螢幕是可收合的一欄，1100px 以下從左邊滑出。左上角的按鈕在任何寬度都能叫出
+const slim=matchMedia('(max-width:1100px)')
+const shelfOpen=()=>slim.matches?document.body.classList.contains('drawer'):!document.body.classList.contains('noshelf')
+function syncShelf(){$('shelfBtn').setAttribute('aria-expanded',shelfOpen())}
+function drawer(on){document.body.classList.toggle('drawer',on);syncShelf()}
+function toggleShelf(on=!shelfOpen()){if(slim.matches)return drawer(on);document.body.classList.toggle('noshelf',!on);sizes.noshelf=!on;keep();syncShelf()}
+slim.onchange=()=>drawer(false)
+addEventListener('keydown',e=>{if(e.key==='Escape'&&slim.matches&&shelfOpen()){drawer(false);$('shelfBtn').focus()}})
 function pick(i){let c=allCourses[i];course=!c||c===course?null:c;drawer(false)
 if(course)year=grades.findIndex(g=>g.courses.includes(course))
 shelf()
@@ -362,7 +369,7 @@ playing=requestAnimationFrame(step)}
 // 三欄寬度可拖曳，文字可縮放，設定留在這台裝置
 let sizes={};try{sizes=JSON.parse(localStorage.getItem('atlas-sizes'))||{}}catch{}
 const keep=()=>{try{localStorage.setItem('atlas-sizes',JSON.stringify(sizes))}catch{}}
-function applySizes(){let r=document.documentElement.style;for(let [k,v] of Object.entries({lw:sizes.lw,rw:sizes.rw,sh:sizes.sh}))v?r.setProperty('--'+k,v+'px'):r.removeProperty('--'+k)
+function applySizes(){document.body.classList.toggle('noshelf',!!sizes.noshelf);syncShelf();let r=document.documentElement.style;for(let [k,v] of Object.entries({lw:sizes.lw,rw:sizes.rw,sh:sizes.sh}))v?r.setProperty('--'+k,v+'px'):r.removeProperty('--'+k)
 for(let id of ['courses','panel']){let z=sizes[id]||100;$(id).style.setProperty('--z',z/100);let o=$('pct-'+id);if(o)o.textContent=z+'%'}}
 function scaler(id){return '<div class="scaler"><span>文字大小</span><button aria-label="縮小" onclick="rescale(\''+id+'\',-10)">−</button><b id="pct-'+id+'">'+(sizes[id]||100)+'%</b><button aria-label="放大" onclick="rescale(\''+id+'\',10)">＋</button></div>'}
 function rescale(id,d){sizes[id]=Math.min(160,Math.max(70,(sizes[id]||100)+d));keep();applySizes()}
