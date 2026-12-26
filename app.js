@@ -62,7 +62,12 @@ const edge={top:58,bottom:74,side:14}
 function followLinks(){let me=focus(),near=new Set([me]);if(!me)return fit()
 if(app.has(me))app.get(me)[2].forEach(s=>near.add(s[0]));else{links.forEach(l=>{if(l[0]===me)near.add(l[1]);if(l[1]===me)near.add(l[0])});apps.forEach(a=>{if(a[2].some(s=>s[0]===me))near.add(a[0])})}
 let W=view.clientWidth-2*edge.side,H=view.clientHeight-edge.top-edge.bottom,[l,r,t,b]=box(nodes.filter(n=>near.has(n.name))),m=nodes.find(n=>n.name===me),low=innerWidth<680?.62:.45
-b+=22;scale=Math.max(low,Math.min(1.1,W/(r-l),H/(b-t)));let cx=(l+r)/2,cy=(t+b)/2
+b+=22
+// 相關的格子都看得到就不要動；整張圖放得下就顯示整張
+let cxv=view.clientWidth/2+x,cyv=view.clientHeight/2+y,A=box(nodes),whole=Math.min(W/(A[1]-A[0]),H/(A[3]-nodes.top))
+if(seenWidth&&scale>=.5&&l*scale+cxv>4&&r*scale+cxv<view.clientWidth-4&&t*scale+cyv>edge.top-8&&b*scale+cyv<view.clientHeight-10)return transform(true)
+if(innerWidth>=680&&whole>=.55)return fit()
+scale=Math.max(low,Math.min(1.1,W/(r-l),H/(b-t)));let cx=(l+r)/2,cy=(t+b)/2
 if((r-l)*scale>W)cx=Math.min(r-W/2/scale,Math.max(l+W/2/scale,m.l+m.w/2));if((b-t)*scale>H)cy=Math.min(b-H/2/scale,Math.max(t+H/2/scale,m.y))
 x=-cx*scale;y=(edge.top-edge.bottom)/2-cy*scale;transform(true)}
 function fit(glide=true){let [l,r,t,b]=box(nodes)
