@@ -128,4 +128,18 @@ body,input,select,button{color:var(--ink)}html,body,header{background:var(--pape
 /* 公式上方：求什麼＋公式名稱 */
 .ask{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;font-size:14.5px;line-height:1.6}.ask>span{padding:0 7px;border-radius:5px;background:var(--blue);color:var(--paper);font-weight:700;font-size:13px}.ask em{font-style:normal;padding:0 9px;border:1px solid currentColor;border-radius:99px;font-size:13px;opacity:.9}
 .eq .ask{color:#dfe7f6}.eq .ask>span{background:#ffd98a;color:#0f1b33}.eq .ask em{color:#ffd98a;opacity:1}
-.fx{padding:7px 0}.fx+.fx{border-top:1px dashed #3a4a68}.eq .tip,.now{font-size:14.5px;color:#b9c6dc}.now{font-weight:700}#simeq .tip{font-size:15.5px;color:#dfe7f6}
+.fx{padding:7px 0}.fx+.fx{border-top:1px dashed #3a4a68}.eq .tip,.plug{font-size:14.5px;color:#b9c6dc}.plug{font-weight:700}#simeq .tip{font-size:15.5px;color:#dfe7f6}
+
+/* 手機：下方兩個按鈕切換地圖與內容，各占滿整個畫面 */
+#tabs{display:none}
+@media(max-width:680px),(max-width:960px) and (max-height:500px){
+body{--bar:calc(58px + env(safe-area-inset-bottom))}
+main{position:relative;display:block}
+main>#map,main>#side,.tall main>#side{position:absolute;left:0;right:0;top:0;bottom:var(--bar);width:auto;height:auto;border:0;transition:none}
+#grip,#dragL,#dragR{display:none}#panel{height:100%}
+body:not([data-page=read]) #side,body[data-page=read] #map{visibility:hidden}
+#tabs{position:fixed;left:0;right:0;bottom:0;height:var(--bar);padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:1fr 1fr;background:var(--paper);border-top:1px solid var(--line);z-index:15}
+#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px;font-weight:700;color:var(--dim);border-top:3px solid transparent}
+#tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tabs button[aria-current=page]{color:var(--blue);border-color:var(--blue);background:var(--soft)}}
+@media(max-width:960px) and (max-height:500px){body{--bar:44px}#tabs button{flex-direction:row;gap:8px}header{min-height:0;padding-top:6px;padding-bottom:6px;height:auto}.sim .fig{max-height:min(62dvh,240px)}}

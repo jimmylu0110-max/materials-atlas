@@ -61,20 +61,21 @@ function toggle(list){let j=list.indexOf(current);if(j<0)list.push(current);else
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
 function transform(glide){scene.style.transition=glide&&!calm?'transform .38s cubic-bezier(.3,.7,.3,1)':'none';scene.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';$('percent').textContent=Math.round(scale*100)+'%'}
 const box=list=>[Math.min(...list.map(n=>n.l)),Math.max(...list.map(n=>n.l+n.w)),Math.min(...list.map(n=>n.y-n.h/2)),Math.max(...list.map(n=>n.y+n.h/2))]
+const phone=matchMedia('(max-width:680px),(max-width:960px) and (max-height:500px)')
 const edge={top:58,bottom:74,side:14}
 function followLinks(){let me=focus(),near=new Set([me]);if(!me)return fit()
 if(app.has(me))app.get(me)[2].forEach(s=>near.add(s[0]));else{links.forEach(l=>{if(l[0]===me)near.add(l[1]);if(l[1]===me)near.add(l[0])});apps.forEach(a=>{if(a[2].some(s=>s[0]===me))near.add(a[0])})}
-let W=view.clientWidth-2*edge.side,H=view.clientHeight-edge.top-edge.bottom,[l,r,t,b]=box(nodes.filter(n=>near.has(n.name))),m=nodes.find(n=>n.name===me),low=innerWidth<680?.62:.45
+let W=view.clientWidth-2*edge.side,H=view.clientHeight-edge.top-edge.bottom,[l,r,t,b]=box(nodes.filter(n=>near.has(n.name))),m=nodes.find(n=>n.name===me),low=phone.matches?.62:.45
 b+=22
 // 相關的格子都看得到就不要動；整張圖放得下就顯示整張
 let cxv=view.clientWidth/2+x,cyv=view.clientHeight/2+y,A=box(nodes),whole=Math.min(W/(A[1]-A[0]),H/(A[3]-nodes.top))
 if(seenWidth&&scale>=.5&&l*scale+cxv>4&&r*scale+cxv<view.clientWidth-4&&t*scale+cyv>edge.top-8&&b*scale+cyv<view.clientHeight-10)return transform(true)
-if(innerWidth>=680&&whole>=.55)return fit()
+if(!phone.matches&&whole>=.55)return fit()
 scale=Math.max(low,Math.min(1.1,W/(r-l),H/(b-t)));let cx=(l+r)/2,cy=(t+b)/2
 if((r-l)*scale>W)cx=Math.min(r-W/2/scale,Math.max(l+W/2/scale,m.l+m.w/2));if((b-t)*scale>H)cy=Math.min(b-H/2/scale,Math.max(t+H/2/scale,m.y))
 x=-cx*scale;y=(edge.top-edge.bottom)/2-cy*scale;transform(true)}
 function fit(glide=true){let [l,r,t,b]=box(nodes)
-if(mode==='link'){t=nodes.top;if(innerWidth<680){scale=.62;x=-view.clientWidth/2+14-l*scale;y=-view.clientHeight/2+edge.top-t*scale;return transform(glide)}}
+if(mode==='link'){t=nodes.top;if(phone.matches){scale=.72;x=-view.clientWidth/2+14-l*scale;y=-view.clientHeight/2+edge.top+(course?42:0)-t*scale;return transform(glide)}}
 let w=view.clientWidth-2*edge.side,h=view.clientHeight-edge.top-edge.bottom
 scale=Math.max(.3,Math.min(1.15,w/(r-l),h/(b-t)));x=-(l+r)/2*scale;y=(edge.top-edge.bottom)/2-(t+b)/2*scale;transform(glide)}
 // 只移動到剛好看得到新長出來的那一欄，其他節點都留在原位
@@ -239,15 +240,23 @@ scene.innerHTML='<svg class="wires" width="1" height="1" fill="none">'+wire+'</s
 return '<button class="node '+n.kind+' '+state(n.name)+(n.key&&n.key===path.join('>')?' now':'')+(shown.size&&!shown.has(n.key)?' new':'')+'" data-k="'+i+'" style="--c:'+n.c+';left:'+n.l+'px;top:'+(n.y-n.h/2)+'px;width:'+n.w+'px;height:'+n.h+'px" aria-expanded="'+isOpen+'" onclick="tap('+i+')">'+(n.kind==='group'?'<i>'+icon(group(n.name)[1])+'</i>':n.kind==='root'?'':n.kind==='more'?'':'<i class="dot"></i>')+'<span>'+esc(n.name)+'</span>'+(n.num?'<b>'+n.num+'</b>':'')+'</button>'}).join('')
 crumbs()
 }
+// 手機：地圖和內容分成兩頁，用下方按鈕切換；在地圖點觀念或名詞會跳到內容
+const page=()=>document.body.dataset.page||'map'
+function markPage(p){document.body.dataset.page=p;for(let b of $('tabs').children)b.setAttribute('aria-current',b.dataset.to===p?'page':'false')}
+function turnTo(p){markPage(p);try{history.replaceState({page:p},'')}catch{}}
+// 先把目前這一頁記成地圖，按返回鍵才會回到地圖
+function openPage(run){turnTo('map');let was=location.hash;markPage('read');run();if(location.hash===was)try{history.pushState({page:'read'},'')}catch{}}
 function tap(i){let n=nodes[i]
+if(phone.matches){if(mode==='link')return openPage(()=>n.name===focus()?0:go(n.name))
+if(n.kind==='topic'||n.kind==='term')return openPage(()=>{path=n.trail;open=true;show(n.name)})}
 if(mode==='link'){if(n.name===focus())return home();go(n.name);scene.querySelector('[data-k="'+i+'"]')?.focus({preventScroll:true});return}
 if(n.kind==='root')return home()
 if(n.kind==='more'){unfolded.add(n.parent.name);path=n.parent.trail;open=true;return show(n.parent.name)}
 if(n.key===path.join('>'))open=!open;else{path=n.trail;open=true}
 show(n.name);scene.querySelector('[data-k="'+nodes.findIndex(v=>v.key===n.key)+'"]')?.focus({preventScroll:true})}
 function show(n,push=true){current=n;remember(push);draw();follow();detail()}
-function home(){path=[];open=false;unfolded.clear();current=root;route=-1;remember(true);draw();fit();course?courseCard():detail()}
-function remember(push){try{if(push&&decodeURIComponent(location.hash.slice(1))!==current)history.pushState({},'','#'+encodeURIComponent(current))}catch{}}
+function home(){turnTo('map');path=[];open=false;unfolded.clear();current=root;route=-1;remember(true);draw();fit();course?courseCard():detail()}
+function remember(push){try{if(push&&decodeURIComponent(location.hash.slice(1))!==current)history.pushState({page:page()},'','#'+encodeURIComponent(current))}catch{}}
 let year=1
 function shelf(){
 $('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="收起課程清單" onclick="toggleShelf(false)">×</button></div><p class="hint">點課程，地圖會標出它教過的部分。後面的數字是圖譜裡屬於這門課的名詞數量。</p>'+scaler('courses')+''+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上學期','上、下學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+' 個名詞</em></button>').join(''):''}).join('')+'</div>':'')).join('')
@@ -260,7 +269,7 @@ function drawer(on){document.body.classList.toggle('drawer',on);syncShelf()}
 function toggleShelf(on=!shelfOpen()){if(slim.matches)return drawer(on);document.body.classList.toggle('noshelf',!on);sizes.noshelf=!on;keep();syncShelf()}
 slim.onchange=()=>drawer(false)
 addEventListener('keydown',e=>{if(e.key==='Escape'&&slim.matches&&shelfOpen()){drawer(false);$('shelfBtn').focus()}})
-function pick(i){let c=allCourses[i];course=!c||c===course?null:c;drawer(false)
+function pick(i){if(i>=0)turnTo('map');let c=allCourses[i];course=!c||c===course?null:c;drawer(false)
 if(course)year=grades.findIndex(g=>g.courses.includes(course))
 shelf()
 if(course){path=[];open=false;current=root;draw();fit();courseCard()}else{draw();detail()}}
@@ -293,7 +302,7 @@ function detailsFooter(){return '<div class="foot"><button onclick="sources()">�
 function detail(){
 let n=current,t=db.get(n),g=group(n),h=''
 if(n===root){
-h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>這張圖怎麼用</strong><br>由左往右讀：道理 → 製程 → 結構 → 性質 → 應用。點任何一格，就會標出它<b>從哪裡來</b>、<b>影響什麼</b>、<b>用在哪裡</b>。右邊的圖可以拉桿調整。</div><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>從生活裡的東西開始</h3>'+apps.map(([a,b])=>item(a,b)).join('')+'<h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
+h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>這張圖怎麼用</strong><br>由左往右讀：道理 → 製程 → 結構 → 性質 → 應用。點任何一格，就會標出它<b>從哪裡來</b>、<b>影響什麼</b>、<b>用在哪裡</b>。說明裡的圖可以拉桿調整。</div><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>從生活裡的東西開始</h3>'+apps.map(([a,b])=>item(a,b)).join('')+'<h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
 }else if(app.has(n)){
 h=appCard(n)
 }else if(cats.includes(n)){
@@ -312,6 +321,7 @@ h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>'+(termSims[n]?'動手調調�
 panel.innerHTML=scaler('panel')+h+detailsFooter();panel.scrollTop=0;if($('simfig'))runSim()
 }
 function go(n,push=true){
+if(push)markPage(n&&n!==root?'read':'map')
 if(app.has(n)){modal.close();res.hidden=true;q.value='';q.blur();if(mode==='tree')mode='link';path=[];open=false;current=n;remember(push);draw();follow();detail();return}
 if(!atlasNodeNames.includes(n))n=root
 modal.close();res.hidden=true;q.value='';q.blur()
@@ -337,6 +347,7 @@ $('choices').innerHTML=hits.map(n=>item(n,db.get(n)?.[1]||(app.has(n)?'應用：
 highlight()}
 function highlight(){let a=$('choices').children;for(let i=0;i<a.length;i++)a[i].classList.toggle('focus',i===selected);if(hits.length)a[selected]?.scrollIntoView({block:'nearest'})}
 q.oninput=q.onfocus=search
+$('tabs').onclick=e=>{let b=e.target.closest('button');if(b)turnTo(b.dataset.to)}
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden=true})
 document.addEventListener('keydown',e=>{if(modal.open||e.isComposing)return
 if(e.key==='/'&&document.activeElement!==q&&document.activeElement.tagName!=='INPUT'){e.preventDefault();q.focus()}
@@ -365,7 +376,7 @@ let S=simOf(simKey),v=simVals[simKey]??=S.p.map(p=>Array.isArray(p)?p[4]:p.d)
 return '<section class="sim"><div class="stick"><svg id="simfig" class="fig" viewBox="0 0 360 '+(S.h||222)+'" role="img" aria-label="'+esc(simKey)+'示意圖"></svg></div><div class="eq" id="simbox"><div id="simf"></div><div id="simeq"></div><p>'+math(eqs[simKey].w)+'</p></div><div class="knobs">'+S.p.map((p,i)=>{let tag=eqs[simKey].s[i]?'<span class="sym s'+i+'" id="sy'+i+'"></span>':'';return Array.isArray(p)?'<div class="knob k'+i+'" onfocusin="lightUp('+i+')" onpointerdown="lightUp('+i+')"><label for="kn'+i+'">'+tag+'<span>'+math(p[0])+'</span></label><input type="number" id="kn'+i+'" min="'+p[1]+'" max="'+p[2]+'" step="any" value="'+v[i]+'" oninput="turn('+i+',this)" onchange="turn('+i+',this,1)"><button class="play" aria-label="自動播放'+esc(p[0])+'的變化" onclick="play('+i+')">▶</button><div class="track"><div class="marks" id="km'+i+'"></div><input type="range" id="kr'+i+'" aria-label="'+esc(p[0])+'" min="'+toPos(p,p[1])+'" max="'+toPos(p,p[2])+'" step="any" value="'+toPos(p,v[i])+'" oninput="turn('+i+',this)" onkeydown="nudge('+i+',event)"></div><small>'+p[1]+'</small><small>'+p[2]+'</small></div>':'<div class="pickone"><b>'+tag+p.l+'</b><div>'+p.o.map((o,j)=>'<button aria-pressed="'+(v[i]===j)+'" onclick="choose('+i+','+j+')">'+o+'</button>').join('')+'</div></div>'}).join('')+'</div><div id="simout" aria-live="polite"></div><button class="link" onclick="resetSim()">恢復預設值</button><h3>圖怎麼看</h3><ol>'+S.read.map(t=>'<li>'+math(t)+'</li>').join('')+'</ol></section>'}
 const lightUp=i=>{$('simbox').dataset.on=i}
 function runSim(){let S=simOf(simKey),v=simVals[simKey],e=eqs[simKey],r=S.f(v),lines=l=>l.map(t=>{let p=t.split('@');return p.length>1?'<div class="fx">'+ask(p[0],p[1])+'<div>'+math(p[2])+'</div></div>':'<div class="tip">'+math(t)+'</div>'}).join('')
-$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simf').innerHTML=lines(call(e.f,v));$('simeq').innerHTML='<div class="now">代入目前的數字</div>'+lines(e.v(v,r))
+$('simfig').innerHTML=r.svg;$('simout').innerHTML=r.out;$('simf').innerHTML=lines(call(e.f,v));$('simeq').innerHTML='<div class="plug">代入目前的數字</div>'+lines(e.v(v,r))
 S.p.forEach((p,i)=>{if($('sy'+i))$('sy'+i).innerHTML=badge(i,v);if(!Array.isArray(p))return
 $('kr'+i).style.setProperty('--f',share(p,v[i]));let ends=[-1,-1,-1],rows=0
 $('km'+i).innerHTML=marksOf(i,v).sort((a,b)=>a[0]-b[0]).map(([x,t,ref])=>{let f=share(p,x),w=t.length*.047+.02,a=f-w*f,k=ends.findIndex(q=>a>q);if(k<0)k=2;ends[k]=a+w;rows=Math.max(rows,k+1);return '<button tabindex="-1" class="'+(ref?'ref':'')+(Math.abs(x-v[i])<=Math.abs(x)*1e-6?' hit':'')+'" style="--f:'+f+';--r:'+k+'" title="'+t+'：'+x+'" onclick="setKnob('+i+','+x+')"><i></i><span>'+t+'</span></button>'}).join('')
@@ -412,6 +423,6 @@ $('bright').innerHTML='<span>亮度 '+(i+1)+'/4</span><i aria-hidden="true">'+le
 function restore(){let n;try{n=decodeURIComponent(location.hash.slice(1))}catch{}go(n,false)}
 let seenWidth=0
 const relayout=()=>{draw();path.length||app.has(current)?follow():fit(false)}
-window.onpopstate=restore;shelf();restore();applySizes();dimmer()
+window.onpopstate=e=>{restore();turnTo(e.state?.page||(location.hash?'read':'map'))};shelf();restore();turnTo(history.state?.page||(current===root?'map':'read'));applySizes();dimmer()
 new ResizeObserver(()=>{let k=view.clientWidth+'x'+view.clientHeight;if(k!==seenWidth){seenWidth=k;relayout()}}).observe(view)
 document.fonts?.ready.then(relayout)
