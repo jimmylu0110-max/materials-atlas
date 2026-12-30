@@ -193,7 +193,7 @@ return list.map((v,i)=>{let n=place(v,[...from.trail,v],from,side,rim+side*54,fr
 let mode='link'
 const focus=()=>app.has(current)||cats.includes(current)?current:db.has(current)?db.get(current)[6]:null
 function setMode(m){mode=m;nodes=[];draw();m==='link'?(focus()?follow():fit()):path.length?follow():fit()}
-function crumbs(){$('crumb').innerHTML='<div class="seg" role="group" aria-label="地圖種類"><button aria-pressed="'+(mode==='link')+'" onclick="setMode(\'link\')">關聯圖</button><button aria-pressed="'+(mode==='tree')+'" onclick="setMode(\'tree\')">分類圖</button></div>'+(path.length||app.has(current)?'<button onclick="home()">'+(mode==='link'?'看全部':'收合全部')+'</button>':'')+(course?'<span class="flag">正在標示：<b>'+esc(course.n)+'</b><button aria-label="取消課程標示" onclick="pick(-1)">×</button></span>':'')}
+function crumbs(){$('crumb').innerHTML='<button class="tstart" onclick="tourPos()?tourBegin():tourTo(0)">▶ 導覽</button><div class="seg" role="group" aria-label="地圖種類"><button aria-pressed="'+(mode==='link')+'" onclick="setMode(\'link\')">關聯圖</button><button aria-pressed="'+(mode==='tree')+'" onclick="setMode(\'tree\')">分類圖</button></div>'+(path.length||app.has(current)?'<button onclick="home()">'+(mode==='link'?'看全部':'收合全部')+'</button>':'')+(course?'<span class="flag">正在標示：<b>'+esc(course.n)+'</b><button aria-label="取消課程標示" onclick="pick(-1)">×</button></span>':'')}
 // 關聯圖：道理 → 製程 → 結構 → 性質 → 應用，節點固定，點選後只改變連線與說明
 function drawLinks(){
 let me=focus(),cols=[...columns.map(c=>c[2]),apps.map(a=>a[0])],rows=Math.max(...cols.map(c=>c.length)),step=66,x0=0;nodes=[]
@@ -242,8 +242,8 @@ crumbs()
 }
 // 手機：地圖和內容分成兩頁，用下方按鈕切換；在地圖點觀念或名詞會跳到內容
 const page=()=>document.body.dataset.page||'map'
-function markPage(p){document.body.dataset.page=p;for(let b of $('tabs').children)b.setAttribute('aria-current',b.dataset.to===p?'page':'false')}
-function turnTo(p){markPage(p);try{history.replaceState({page:p},'')}catch{}}
+function markPage(p){document.body.dataset.page=p;for(let b of $('tabs').children)b.setAttribute('aria-current',b.dataset.to===(p==='read'&&touring?'tour':p)?'page':'false')}
+function turnTo(p){markPage(p);try{history.replaceState({page:p,...(touring?{tour:tour.show,mode:tour.mode}:{})},'')}catch{}}
 // 先把目前這一頁記成地圖，按返回鍵才會回到地圖
 function openPage(run){turnTo('map');let was=location.hash;markPage('read');run();if(location.hash===was)try{history.pushState({page:'read'},'')}catch{}}
 function tap(i){let n=nodes[i]
@@ -255,11 +255,11 @@ if(n.kind==='more'){unfolded.add(n.parent.name);path=n.parent.trail;open=true;re
 if(n.key===path.join('>'))open=!open;else{path=n.trail;open=true}
 show(n.name);scene.querySelector('[data-k="'+nodes.findIndex(v=>v.key===n.key)+'"]')?.focus({preventScroll:true})}
 function show(n,push=true){current=n;remember(push);draw();follow();detail()}
-function home(){turnTo('map');path=[];open=false;unfolded.clear();current=root;route=-1;remember(true);draw();fit();course?courseCard():detail()}
+function home(){tourStop();turnTo('map');path=[];open=false;unfolded.clear();current=root;route=-1;remember(true);draw();fit();course?courseCard():detail()}
 function remember(push){try{if(push&&decodeURIComponent(location.hash.slice(1))!==current)history.pushState({page:page()},'','#'+encodeURIComponent(current))}catch{}}
-let year=1
+let year=0
 function shelf(){
-$('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="收起課程清單" onclick="toggleShelf(false)">×</button></div><p class="hint">點課程，地圖會標出它教過的部分。後面的數字是圖譜裡屬於這門課的名詞數量。</p>'+scaler('courses')+''+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上學期','上、下學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+' 個名詞</em></button>').join(''):''}).join('')+'</div>':'')).join('')
+$('courses').innerHTML='<div class="row"><h2>年級與課程</h2><button class="close" aria-label="收起課程清單" onclick="toggleShelf(false)">×</button></div><p class="hint">點課程，地圖會標出它教過的部分。後面的數字是圖譜裡屬於這門課的名詞數量。</p>'+scaler('courses')+''+grades.map((g,i)=>'<button class="grade" aria-expanded="'+(year===i)+'" onclick="year=year==='+i+'?-1:'+i+';shelf()">'+g.y+'<small>'+g.courses.length+' 門</small></button>'+(year===i?'<div class="list">'+['上、下學期','上學期','下學期'].map(s=>{let l=g.courses.filter(c=>c.s===s);return l.length?'<small>'+s+'</small>'+l.map(c=>'<button class="course" aria-pressed="'+(c===course)+'" onclick="pick('+allCourses.indexOf(c)+')">'+c.n+'<em>'+(c.sure.length+c.est.length)+' 個名詞</em></button>').join(''):''}).join('')+'</div>':'')).join('')
 +'<div class="key"><p><i class="k lit"></i>講義有教</p><p><i class="k est"></i>依課程範圍推定</p><p><i class="k dim"></i>這門課沒教</p></div>'}
 // 課程欄：寬螢幕是可收合的一欄，1100px 以下從左邊滑出。左上角的按鈕在任何寬度都能叫出
 const slim=matchMedia('(max-width:1100px)')
@@ -269,7 +269,7 @@ function drawer(on){document.body.classList.toggle('drawer',on);syncShelf()}
 function toggleShelf(on=!shelfOpen()){if(slim.matches)return drawer(on);document.body.classList.toggle('noshelf',!on);sizes.noshelf=!on;keep();syncShelf()}
 slim.onchange=()=>drawer(false)
 addEventListener('keydown',e=>{if(e.key==='Escape'&&slim.matches&&shelfOpen()){drawer(false);$('shelfBtn').focus()}})
-function pick(i){if(i>=0)turnTo('map');let c=allCourses[i];course=!c||c===course?null:c;drawer(false)
+function pick(i){tourStop();if(i>=0)turnTo('map');let c=allCourses[i];course=!c||c===course?null:c;drawer(false)
 if(course)year=grades.findIndex(g=>g.courses.includes(course))
 shelf()
 if(course){path=[];open=false;current=root;draw();fit();courseCard()}else{draw();detail()}}
@@ -300,9 +300,10 @@ const steps=i=>routes[i][1].split(' ').filter(n=>db.has(n))
 function start(i){route=i;go(steps(i)[0])}
 function detailsFooter(){return '<div class="foot"><button onclick="sources()">參考資料</button><button onclick="catalog(\'已學會\')">已學會 '+done.length+' 個，共 '+terms.length+' 個</button></div>'}
 function detail(){
+if(touring)return tourPage()
 let n=current,t=db.get(n),g=group(n),h=''
 if(n===root){
-h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>這張圖怎麼用</strong><br>由左往右讀：道理 → 製程 → 結構 → 性質 → 應用。點任何一格，就會標出它<b>從哪裡來</b>、<b>影響什麼</b>、<b>用在哪裡</b>。說明裡的圖可以拉桿調整。</div><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>從生活裡的東西開始</h3>'+apps.map(([a,b])=>item(a,b)).join('')+'<h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
+h=lattice()+'<div class="badge">學科總覽</div><h1>材料科學</h1><small>Materials Science</small><p>為什麼同一塊鋼，換個冷卻方式就會變硬？從原子怎麼排列開始，看看製程如何改變結構，進而影響材料的性質與用途。</p><div class="box"><strong>這張圖怎麼用</strong><br>由左往右讀：道理 → 製程 → 結構 → 性質 → 應用。點任何一格，就會標出它<b>從哪裡來</b>、<b>影響什麼</b>、<b>用在哪裡</b>。說明裡的圖可以拉桿調整。</div><button class="primary" onclick="tourPos()?tourBegin():tourTo(0)">'+(tourPos()?'▶ 繼續導覽：第 '+tourPos()+' 步':'▶ 從大一開始導覽')+'</button><div class="stats">'+[cats.length,cats.reduce((a,k)=>a+concept.get(k).core.length,0),terms.length].map((v,j)=>'<div><b>'+v+'</b><small>'+['核心觀念','必懂名詞','全部名詞'][j]+'</small></div>').join('')+'</div><h3>從生活裡的東西開始</h3>'+apps.map(([a,b])=>item(a,b)).join('')+'<h3>入門學習路線</h3>'+routes.map(([title],i)=>'<button class="item" onclick="start('+i+')"><i>0'+(i+1)+'</i><span>'+title+'<small>'+steps(i).length+' 個觀念</small></span><em>›</em></button>').join('')
 }else if(app.has(n)){
 h=appCard(n)
 }else if(cats.includes(n)){
@@ -318,9 +319,10 @@ if(k>=0)h+='<div class="box"><strong>'+routes[route][0]+'</strong><br>第 '+(k+1
 if(f)h+='<h3>公式與條件</h3><div class="box formula">'+(goals[n]?ask(...goals[n].split('@')):'')+math(f)+'</div>'
 h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>'+(termSims[n]?'動手調調看':'放進「'+c+'」來看')+'</h3>'+simBox(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+sourceBox(c)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }
-panel.innerHTML=scaler('panel')+h+detailsFooter();panel.scrollTop=0;if($('simfig'))runSim()
+panel.innerHTML=scaler('panel')+(n===root?'':tourBack())+h+detailsFooter();panel.scrollTop=0;if($('simfig'))runSim()
 }
 function go(n,push=true){
+tourStop()
 if(push)markPage(n&&n!==root?'read':'map')
 if(app.has(n)){modal.close();res.hidden=true;q.value='';q.blur();if(mode==='tree')mode='link';path=[];open=false;current=n;remember(push);draw();follow();detail();return}
 if(!atlasNodeNames.includes(n))n=root
@@ -347,9 +349,11 @@ $('choices').innerHTML=hits.map(n=>item(n,db.get(n)?.[1]||(app.has(n)?'應用：
 highlight()}
 function highlight(){let a=$('choices').children;for(let i=0;i<a.length;i++)a[i].classList.toggle('focus',i===selected);if(hits.length)a[selected]?.scrollIntoView({block:'nearest'})}
 q.oninput=q.onfocus=search
-$('tabs').onclick=e=>{let b=e.target.closest('button');if(b)turnTo(b.dataset.to)}
+$('tabs').onclick=e=>{let b=e.target.closest('button');if(!b)return;let to=b.dataset.to;if(to==='tour')return touring?turnTo('read'):tourPos()?tourBegin():tourTo(0)
+if(to==='read'&&touring){tourStop();remember(true);detail()}turnTo(to)}
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden=true})
 document.addEventListener('keydown',e=>{if(modal.open||e.isComposing)return
+if(touring&&(e.key==='ArrowRight'||e.key==='ArrowLeft')&&!e.target.closest('input,.drag,[role=separator]')&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();return tourNext(e.key==='ArrowRight'?1:-1)}
 if(e.key==='/'&&document.activeElement!==q&&document.activeElement.tagName!=='INPUT'){e.preventDefault();q.focus()}
 else if(e.key==='Escape'){res.hidden=true;q.blur()}
 else if(document.activeElement===q){if(e.key==='Enter'&&hits[selected])go(hits[selected]);else if(e.key.startsWith('Arrow')&&hits.length){e.preventDefault();selected=(selected+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;highlight()}}})
@@ -420,7 +424,9 @@ g.onclick=()=>{if(!moved){sizes.sh=$('side').getBoundingClientRect().height<inne
 const levels=[1,2,4,5],levelNames=['最暗','暗','柔亮','最亮']
 function dimmer(step=0){let d=document.documentElement.dataset,i=(levels.indexOf(+d.level)+step+4)%4;d.level=levels[i];if(step)try{localStorage.setItem('atlas-theme-level',levels[i])}catch{}
 $('bright').innerHTML='<span>亮度 '+(i+1)+'/4</span><i aria-hidden="true">'+levels.map((_,j)=>'<b class="'+(j<=i?'on':'')+'"></b>').join('')+'</i>';$('bright').title='目前：'+levelNames[i]+'；按下切換下一檔';$('bright').setAttribute('aria-label','畫面亮度 '+(i+1)+'/4，'+levelNames[i]+'。按下切換下一檔')}
-function restore(){let n;try{n=decodeURIComponent(location.hash.slice(1))}catch{}go(n,false)}
+function restore(){let n;try{n=decodeURIComponent(location.hash.slice(1))}catch{}
+if(n==='導覽'){let s=history.state||{};if(s.mode)tour.mode=s.mode;return tourTo(s.tour??tourPos(),false,true)}
+go(n,false)}
 let seenWidth=0
 const relayout=()=>{draw();path.length||app.has(current)?follow():fit(false)}
 window.onpopstate=e=>{restore();turnTo(e.state?.page||(location.hash?'read':'map'))};shelf();restore();turnTo(history.state?.page||(current===root?'map':'read'));applySizes();dimmer()
