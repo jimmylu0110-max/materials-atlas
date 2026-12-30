@@ -1,6 +1,6 @@
 // 線性導覽：照系上的修課順序，從大一一路走完所有名詞。只要按「下一步」。
 // 重點版只走核心觀念；完整版再加上每門課第一次出現的名詞，每步最多 3 個。
-let touring=false
+let touring=false,tourFig=false
 let tour={mode:'full',full:0,key:0}
 try{Object.assign(tour,JSON.parse(localStorage.getItem('atlas-tour')))}catch{}
 const tourPlans={}
@@ -15,7 +15,10 @@ now.forEach(n=>seen.add(n));fresh+=now.length
 // 累積教到 3 個名詞才正式介紹這個觀念，避免只碰到一個名詞就跳太快
 let ready=!met.has(c)&&(now.length||old)&&(l.filter(n=>seen.has(n)).length>=Math.min(3,l.length)||course.extra)
 if(ready){met.add(c);body.push({kind:'concept',course,concept:c})}else if(met.has(c)&&old)again.push(c)
-if(mode==='full'&&now.length){let k=Math.ceil(now.length/3),at=0;for(let i=0;i<k;i++){let size=Math.ceil((now.length-at)/(k-i));body.push({kind:'terms',course,concept:c,list:now.slice(at,at+size),part:[i+1,k]});at+=size}}}
+if(mode==='full'&&now.length){let lists=[],run=[],flush=()=>{let k=Math.ceil(run.length/3),at=0;for(let i=0;i<k;i++){let size=Math.ceil((run.length-at)/(k-i));lists.push(run.slice(at,at+size));at+=size}run=[]}
+// 有自己的圖的名詞單獨一步，圖才放得下
+for(let n of now)if(termSims[n]){flush();lists.push([n])}else run.push(n)
+flush();lists.forEach((list,i)=>body.push({kind:'terms',course,concept:c,list,part:[i+1,lists.length]}))}}
 if(mode==='key'&&course.extra&&!body.length)return
 plan.push({kind:'course',course,fresh,again,news:body.filter(b=>b.kind==='concept').map(b=>b.concept)},...body)})
 plan.push({kind:'end'})
@@ -44,7 +47,7 @@ function tourBegin(){tourTo(tourPos())}
 function tourLinks(p){let l=links.filter(l=>l[1]===p.concept&&p.met.has(l[0])).map(l=>[l[0],l[3]]).concat(links.filter(l=>l[0]===p.concept&&p.met.has(l[1])).map(l=>[l[1],l[3]])).slice(0,4)
 return l.length?'<h3>和前面學過的連起來</h3><section class="rel"><ul class="in">'+l.map(([c,t])=>chipText(c,t)).join('')+'</ul></section>':''}
 function tourTerm(n,p){let [,en,d,e,f]=db.get(n),tie=neighbors(n).filter(z=>p.known.has(z)).map(z=>[z,why(z,n)]).find(([,t])=>t&&t!==e&&t!==d)
-return '<article class="tterm"><h2>'+esc(n)+'</h2><small>'+esc(en)+'</small><p>'+math(d)+'</p>'+(f?'<div class="box formula">'+(goals[n]?ask(...goals[n].split('@')):'')+math(f)+'</div>':'')+'<p><b>怎麼理解　</b>'+math(e)+'</p>'+(tie?'<p class="tie"><b>接上「'+esc(tie[0])+'」　</b>'+math(tie[1])+'</p>':'')+'</article>'}
+return '<article class="tterm"><h2>'+esc(n)+'</h2><small>'+esc(en)+'</small><p>'+math(d)+'</p>'+(f?'<div class="box formula">'+(goals[n]?ask(...goals[n].split('@')):'')+math(f)+'</div>':'')+'<p><b>怎麼理解　</b>'+math(e)+'</p>'+(tie?'<p class="tie"><b>接上「'+esc(tie[0])+'」　</b>'+math(tie[1])+'</p>':'')+(termSims[n]?'':faqBox(n))+'</article>'}
 function tourIndex(plan){let at=tourPos(),rows=plan.filter(p=>p.kind==='course'),last=''
 return rows.map((p,j)=>{let end=(rows[j+1]?.i??plan.length-1)-1,state=at>end?'done':at>=p.i?'here':'',head=p.course.y!==last?'<h3>'+p.course.y+'</h3>':'';last=p.course.y
 return head+'<button class="lesson '+state+'" onclick="tourTo('+p.i+')"><i>'+(state==='done'?'✓':state==='here'?'▶':'')+'</i><span>'+esc(p.course.n)+'<small>'+(p.course.s?p.course.s+'・':'')+(end-p.i+1)+' 步'+(state==='here'?'・你在這裡':'')+'</small></span></button>'}).join('')}
@@ -56,7 +59,7 @@ else if(p.kind==='end')h='<div class="badge">導覽完成</div><h1>你走完全�
 else if(p.kind==='course')h='<div class="badge">'+c.y+(c.s?' · '+c.s:'')+'</div><h1>'+esc(c.n)+'</h1><p class="idea">'+(p.news.length?'這門課會帶你認識 '+p.news.length+' 個新觀念':p.fresh?'這門課沒有全新的觀念，是把學過的往下加深':'這門課用到的名詞前面都學過了，可以當複習')+(tour.mode==='full'&&p.fresh?'，共 '+p.fresh+' 個新名詞。':'。')+'</p>'+(p.news.length?'<h3>新觀念</h3><ol class="tnews">'+p.news.map(k=>'<li><b>'+k+'</b><p>'+math(concept.get(k).idea)+'</p></li>').join('')+'</ol>':'')+(p.again.length?'<h3>會再用到你學過的</h3><p>'+p.again.map(chip).join('')+'</p>':'')+'<div class="box">'+esc(c.note)+'</div>'
 else if(p.kind==='concept'){let v=concept.get(p.concept)
 h='<div class="badge">新觀念 · '+esc(c.n)+'</div><h1>'+p.concept+'</h1><p class="idea">'+math(v.idea)+'</p>'+tourLinks(p)+simBox(p.concept)+'<div class="box eg"><strong>舉例</strong><br>'+math(v.eg)+'</div>'+(tour.mode==='key'?'<h3>一段話串起來</h3><p>'+stories[p.concept].replace(/\{(.+?)\}/g,(_,k)=>'<button class="inline" '+action(k)+'>'+k+'</button>')+'</p>':'')+sourceBox(p.concept)}
-else h='<div class="badge">'+p.concept+(p.part[1]>1?'　'+p.part[0]+'／'+p.part[1]:'')+' · '+esc(c.n)+'</div>'+(p.met.has(p.concept)?'':'<p class="muted">'+math(concept.get(p.concept).idea)+'（之後的課會完整介紹）</p>')+p.list.map(n=>tourTerm(n,p)).join('')
+else h='<div class="badge">'+p.concept+(p.part[1]>1?'　'+p.part[0]+'／'+p.part[1]:'')+' · '+esc(c.n)+'</div>'+(p.met.has(p.concept)?'':'<p class="muted">'+math(concept.get(p.concept).idea)+'（之後的課會完整介紹）</p>')+p.list.map(n=>tourTerm(n,p)).join('')+(termSims[p.list[0]]?'<h3>動手調調看</h3>'+simBox(p.list[0])+faqBox(p.list[0]):'<details class="tfig"'+(tourFig?' open':'')+' ontoggle="tourFig=this.open"><summary>看圖：'+p.concept+'</summary>'+simBox(p.concept)+'</details>')
 let inside=p.kind!=='start'&&p.kind!=='end'
 panel.innerHTML=scaler('panel')+(inside?'<div class="tprog"><span>第 '+i+' 步，共 '+total+' 步</span><div><i style="width:'+(i/total*100).toFixed(1)+'%"></i></div></div>':'')+'<div class="tbody">'+h+'</div>'+(p.kind==='start'?'':'<div class="tbar"><button onclick="tourNext(-1)">‹ 上一步</button><button onclick="tourTo(0,true,true)">目錄</button>'+(next?'<button class="go" onclick="tourNext(1)"><b>下一步 ›</b><small>'+esc(stepName(next))+'</small></button>':'')+'</div>')
 panel.scrollTop=0;if($('simfig'))runSim()}

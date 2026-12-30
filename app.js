@@ -317,7 +317,7 @@ let [,en,d,e,f,,c]=t,rel=neighbors(n),s=route>=0?steps(route):[],k=s.indexOf(n)
 h='<div class="row"><button class="badge" '+action(c)+'>‹ '+c+'</button><button aria-label="收藏" class="'+(saved.includes(n)?'saved':'')+'" onclick="toggle(saved)"><i>'+icon('save')+'</i></button></div><h1>'+n+'</h1><small>'+esc(en)+'</small><p>'+math(d)+'</p>'
 if(k>=0)h+='<div class="box"><strong>'+routes[route][0]+'</strong><br>第 '+(k+1)+' 步，共 '+s.length+' 步　'+(k?chip(s[k-1]):'')+(s[k+1]?'<button class="primary" '+action(s[k+1])+'>下一步　'+s[k+1]+' →</button>':'<p>'+routes[route][2]+'</p><button onclick="go(\'\')">回到路線</button>')+'</div>'
 if(f)h+='<h3>公式與條件</h3><div class="box formula">'+(goals[n]?ask(...goals[n].split('@')):'')+math(f)+'</div>'
-h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>'+(termSims[n]?'動手調調看':'放進「'+c+'」來看')+'</h3>'+simBox(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+sourceBox(c)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
+h+='<h3>怎麼理解？</h3><p>'+math(e)+'</p><h3>'+(termSims[n]?'動手調調看':'放進「'+c+'」來看')+'</h3>'+simBox(n)+faqBox(n)+'<h3>關聯概念</h3>'+rel.map(chip).join('')+rel.filter(z=>why(z,n)&&![e,d].includes(why(z,n))).slice(0,3).map(z=>'<p><b>'+esc(z)+'</b>　'+math(why(n,z))+'</p>').join('')+taughtIn(n)+sourceBox(c)+'<button class="primary" onclick="toggle(done)">'+(done.includes(n)?'✓ 已學會，點此取消':'標記為已學會')+'</button><button class="secondary" onclick="quiz()">練習這個觀念</button>'
 }
 panel.innerHTML=scaler('panel')+(n===root?'':tourBack())+h+detailsFooter();panel.scrollTop=0;if($('simfig'))runSim()
 }
