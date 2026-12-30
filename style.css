@@ -157,3 +157,9 @@ body[data-tour] #panel{display:flex;flex-direction:column;padding-bottom:0}body[
 .tback{width:100%;justify-content:center;margin:0 0 14px;padding:9px;border:1.5px solid var(--blue);border-radius:11px;color:var(--blue);font-weight:700;background:var(--soft)}
 @media(max-width:680px),(max-width:960px) and (max-height:500px){#tabs{grid-template-columns:1fr 1fr 1fr}#crumb .tstart{display:none}}
 @media(max-width:960px) and (max-height:500px){.tbar{padding:6px 0}.tbar button{padding:7px 12px}.tbar .go{flex-direction:row;gap:10px}}
+/* 圖跟著「圖文大小」一起縮放：#panel 用 zoom，寫 px 就會等比例變化，不可只寫 100% 或 cqh */
+#panel{--fig:210px}
+#panel .sim .fig,#panel .sim .stick .fig{max-height:min(calc(var(--fig)*var(--fk,1)),50cqh)}
+#panel .visual{max-height:var(--fig)}
+#panel .src img{width:calc(88%*min(1,var(--z,1)));margin-inline:auto}
+@media(max-width:680px),(max-width:960px) and (max-height:500px){#panel{--fig:172px}}
